@@ -138,4 +138,4 @@ The earlier phone/DHU test is historical evidence of the projection route. Repea
 
 ## README screenshots
 
-Take them with `tools/shot.sh` using the names listed at the top of `tools/readme_images.py`, then run it on that folder.
+Take car screens on the Desktop Head Unit (`tools/dhu` presets) and phone screens with `tools/shot.sh`, always with demo content. Save them in `docs/readme/src/assets/`, arrange them in `docs/readme/src/readme.js`, and draw the pictures with The Algothrim's README Kit: `python "Work/Playbooks/README Kit/render.py" <this repo>`. It writes `docs/readme/*.webp`, a wide and a `-mobile` version of each, and the `tour` clip.

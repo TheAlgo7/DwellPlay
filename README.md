@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/readme/hero.png" alt="DwellPlay on a 1920x720 car screen: Home with film artwork and a glass navigation rail, and a trailer playing beside its controls" width="100%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/readme/hero-mobile.webp">
+    <img src="docs/readme/hero.webp" alt="DwellPlay: the car's big screen. Home on a 1920x720 car screen, with the phone's Home and remote in front" width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -8,24 +11,23 @@
 </p>
 
 <p align="center">
-  <a href="#screenshots">Screenshots</a>
-  &nbsp;·&nbsp;
-  <a href="#features">Features</a>
-  &nbsp;·&nbsp;
-  <a href="#the-safety-rules">Safety</a>
-  &nbsp;·&nbsp;
-  <a href="#privacy-and-security">Privacy</a>
-  &nbsp;·&nbsp;
-  <a href="#build-it">Build it</a>
-  &nbsp;·&nbsp;
-  <a href="#put-it-in-the-car">Put it in the car</a>
+  <a href="https://github.com/TheAlgo7/DwellPlay/releases/latest"><img alt="Download the APK" src="https://img.shields.io/badge/Android-Download%20APK-c9183c?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="#get-it"><img alt="Put it in the car" src="https://img.shields.io/badge/Android%20Auto-Put%20it%20in%20the%20car-17181c?style=for-the-badge&logo=androidauto&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <img alt="Android Auto" src="https://img.shields.io/badge/Android%20Auto-parked%20video-c9183c?style=flat-square">
-  <img alt="Kotlin and Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square">
-  <img alt="Media3" src="https://img.shields.io/badge/Media3-ExoPlayer-3ddc84?style=flat-square">
-  <img alt="Running cost" src="https://img.shields.io/badge/running%20cost-%E2%82%B90-70d79a?style=flat-square">
+  <a href="#get-it">Get it</a> ·
+  <a href="#what-it-looks-like">What it looks like</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#the-safety-rules">Safety</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#build-it">Build it</a>
+</p>
+
+<p align="center">
+  <img src="docs/readme/tour.webp" alt="The car screen: Home, then the Parked, ready when you are prompt, then the trailer playing with its controls beside it" width="100%">
+  <br>
+  <sub>Home, the prompt after you park, and the film carrying on, on the car's 1920x720 screen.</sub>
 </p>
 
 ## Why DwellPlay
@@ -34,42 +36,60 @@ A parked car has the biggest, best-placed screen most people own, and it sits id
 
 It is a personal project, built first for one car: a Tata Curvv with a 10.25-inch 1920x720 screen and wireless Android Auto. One adaptive app covers the phone, Android Auto's car screen and cars running Android Automotive OS.
 
-## Screenshots
+## Get it
 
-**In the car** (the Curvv's 1920x720 panel):
+**Android Auto** (the phone runs Android 15 or later):
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/readme/car-home.png" width="420" alt="Home on the car screen: film artwork and official trailers"><br><sub>Home: your films get their official artwork</sub></td>
-    <td align="center"><img src="docs/readme/car-player.png" width="420" alt="A trailer playing beside its control panel"><br><sub>The player: picture and controls side by side</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/readme/car-fullscreen.png" width="560" alt="Full screen with one glass bar along the bottom"><br><sub>Full screen: tap to show the bar, tap again to hide it</sub></td>
-  </tr>
-</table>
+1. Install the APK from [Releases](https://github.com/TheAlgo7/DwellPlay/releases) or build the `personal` flavor.
+2. Phone: Settings > Connected devices > Android Auto > tap **Version** 10 times, then ⋮ > **Developer settings** > turn on **Unknown sources**. Android Auto accepts sideloaded parked apps once it's on.
+3. Connect to the car and open DwellPlay from the car's app grid while parked.
+4. Put the videos you want in the car in **Movies › DwellPlay** on the phone.
 
-**On the phone:** Home with the dock, the player with what's up next, what it shows while the car moves, and the prompt after you park.
+**Android Automotive OS:** install the `store` build with adb; see [docs/testing.md](docs/testing.md).
 
-<p align="center"><img src="docs/readme/phone.png" width="100%" alt="Four phone screens: Home, the player, video paused while driving, and the Resume prompt after parking"></p>
+## What it looks like
 
-**The phone as the remote.** With Android Auto connected, a film picked on the phone opens on the car screen, and the phone keeps the controls without the picture.
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/readme/parked-mobile.webp">
+  <img src="docs/readme/parked.webp" alt="It waits for park: the Parked, ready when you are prompt on the car screen, and the trailer playing once you tap Resume" width="100%">
+</picture>
 
-<p align="center"><img src="docs/readme/remote.png" width="100%" alt="The car screen playing a trailer while the phone shows Playing on the car screen with its controls"></p>
+**It waits for park.** Video shows only while the car's own system says it is parked. After a drive the picture never restarts by itself: you tap "Resume video".
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/readme/screens-mobile.webp">
+  <img src="docs/readme/screens.webp" alt="Fits every head unit: the player on a 1920x720 panoramic screen, and Home on 10-inch, 9-inch and 7-inch screens" width="100%">
+</picture>
+
+**Fits every head unit.** The Curvv's 1920x720 panel, VW and Skoda's 10-inch, Maruti's 9-inch and a 7-inch 800x480 screen, each with its own layout. Targets are 76dp and text 24sp or larger in the car.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/readme/remote-mobile.webp">
+  <img src="docs/readme/remote.webp" alt="Your phone, the remote: the car screen playing a trailer while the phone shows Playing on the car screen with its controls" width="100%">
+</picture>
+
+**Your phone, the remote.** While Android Auto is connected, a film picked on the phone opens on the car screen, and the phone keeps the controls without the picture.
 
 ## Features
 
 - **Made for a parked car, on any head unit.** Wide panoramic screens (Tata Curvv, Nexon) get the picture and a control panel side by side. 16:9 screens (VW and Skoda 10-inch, Maruti 9-inch) play full screen. 7-inch screens keep the dock and the now-playing card on one row. Targets are 76dp and text 24sp or larger in the car, the scale Google asks for.
+- **The phone as the remote.** While Android Auto is connected, anything picked on the phone plays on the car screen, which opens its player by itself.
+- **Resume where you stopped.** Watch progress is kept for everything, and Continue watching brings it back on the phone and in the car.
+- **YouTube done properly.** Shared links play in YouTube's official embedded player with nothing drawn over it. The controls column sits in the black bar beside the picture, and a tap on the picture shows or hides it. Search works with a free YouTube Data API key.
+- **Jellyfin.** Sign in to your own server. It sends the original file when the car can play it and converts it on the fly when it can't.
+- **Costs nothing to run.** No accounts, no servers of our own, no analytics.
+
+<details>
+<summary><strong>Everything else it does</strong></summary>
+
 - **Player gestures.** Tap to show or hide the controls. Double-tap the left or right of the picture to skip back or forward, and keep tapping to skip further; double-tap the middle to pause. Skips are 5 or 10 seconds, your choice in Settings.
 - **Audio language and subtitles.** Dual-audio films get a language picker, and the language you pick is tried first in the next film. Subtitles from the file show on the picture, lifted above the controls while they are up.
 - **Film artwork.** Films in your DwellPlay folder get their official artwork, with the title on it, and their proper name: "Spider-Man Brand New Day (2026) 1080p Dual Audio" becomes *Spider-Man: Brand New Day*, 2026. Clips keep their own names and show art from the film they come from. Lookups use TMDB and send only the name and year read from the file name.
 - **Navigation shared with WearWise and Dueline.** A floating pill of icon tabs on the phone, where the current tab opens into a crimson pill with its name, and the same pill standing upright beside the content on a wide car screen. Both are liquid glass: on Android 13 and later a GPU shader bends what scrolls underneath along the rim.
 - **Full screen without clutter.** Title at the top, one glass bar along the bottom with transport, the seek line with its times, mute and the picture options. On a narrow screen the bar becomes two rows with the transport centred. Nothing sits in the top corners, where Android Auto takes the touches. On the phone, full screen hides the status and navigation bars.
-- **The phone as the remote.** While Android Auto is connected, anything picked on the phone plays on the car screen, which opens its player by itself.
 - **Your own folder.** Phone videos come only from **Movies › DwellPlay**, the way some apps keep their own folder. The rest of the phone never appears unless you add a folder in Sources.
-- **Resume where you stopped.** Watch progress is kept for everything, and Continue watching brings it back on the phone and in the car.
-- **YouTube done properly.** Shared links play in YouTube's official embedded player with nothing drawn over it. The controls column sits in the black bar beside the picture, and a tap on the picture shows or hides it. Search works with a free YouTube Data API key.
-- **Jellyfin.** Sign in to your own server. It sends the original file when the car can play it and converts it on the fly when it can't.
-- **Costs nothing to run.** No accounts, no servers of our own, no analytics.
+
+</details>
 
 ## What it plays
 
@@ -93,7 +113,8 @@ These are the product, not an add-on. They live in one small state machine ([cor
 - After a drive the picture never restarts by itself. You tap "Resume video". Automatic next-in-queue and play from the car's media controls keep that rule.
 - While Android Auto is connected the phone never shows video, so nothing plays on a phone a driver can see.
 
-## Privacy and security
+<details>
+<summary><strong>Privacy and security</strong></summary>
 
 - **Nothing leaves the phone.** No accounts, no analytics, no crash reporting. The library, watch progress and settings stay in the app's private storage, and backups are off.
 - **Only your DwellPlay folder.** Personal videos elsewhere on the phone never reach a screen a passenger can see, and watch history and search follow the same rule.
@@ -102,6 +123,8 @@ These are the product, not an add-on. They live in one small state machine ([cor
 - **Other apps can't read what you watch.** The media service answers only the system (notification, Bluetooth, lock screen), Android Auto, the car's media centre and Google's assistants.
 - **The YouTube player is boxed in.** It runs on a page bundled with the app, can't open files or other apps' content, and links out of it go to the YouTube app or the browser, never into the player.
 - **No keys in the repository.** Your own YouTube key and signing details go in `local.properties`, which git ignores. Release APKs here are built without a YouTube key.
+
+</details>
 
 ## How it works
 
@@ -133,24 +156,19 @@ powershell -File tools/build-install.ps1 -Flavor store -Launch   # the store bui
 bash tools/demo-data.sh emulator-5554                            # demo content on an emulator
 ```
 
+<details>
+<summary><strong>Debug builds, film artwork and YouTube search keys</strong></summary>
+
 Debug builds are their own app ("DwellPlay debug", crimson on black), installed next to the real one, and take test commands over adb: pretend the car moves, add a link, play something. See [docs/testing.md](docs/testing.md).
 
 **Film artwork (free):** create a TMDB account, request an API key under Settings > API on themoviedb.org, and add `tmdbApiKey=<key>` to `local.properties`, or paste it into DwellPlay's Settings under Film posters. Release APKs here ship without one.
 
 **YouTube search (free, no card):** enable the YouTube Data API v3 in a Google Cloud project, create an API key restricted to that API, and add `youtubeApiKey=<key>` to `local.properties`, or paste it into DwellPlay's Settings. Google allows 100 searches a day; playing shared links doesn't count.
 
-## Put it in the car
+</details>
 
-**Android Auto** (the phone runs Android 15 or later):
-
-1. Install the APK from [Releases](https://github.com/TheAlgo7/DwellPlay/releases) or build the `personal` flavor.
-2. Phone: Settings > Connected devices > Android Auto > tap **Version** 10 times, then ⋮ > **Developer settings** > turn on **Unknown sources**. Android Auto accepts sideloaded parked apps once it's on.
-3. Connect to the car and open DwellPlay from the car's app grid while parked.
-4. Put the videos you want in the car in **Movies › DwellPlay** on the phone.
-
-**Android Automotive OS:** install the `store` build with adb; see [docs/testing.md](docs/testing.md).
-
-## Project structure
+<details>
+<summary><strong>Project structure</strong></summary>
 
 ```text
 core/          plain Kotlin: media model, safety state machine, link parsing, the local-network
@@ -158,16 +176,18 @@ core/          plain Kotlin: media model, safety state machine, link parsing, th
 app/           the Android app: Compose screens, liquid glass, the Media3 player service, the
                YouTube embed, phone and folder sources, car detection.
 docs/          architecture, the Android Auto route, testing, the images on this page.
-tools/         icon geometry, README images, build and install, demo data, the head unit preset.
+tools/         icon geometry, build and install, demo data, the head unit preset.
 ```
 
 | Tool | What it does |
 |---|---|
 | `tools/icon/mark.py` | Writes every icon and the in-app mark from the mark's geometry |
-| `tools/readme_images.py` | Builds the images on this page, banner included, from emulator screenshots |
+| `docs/readme/src/readme.js` | The pictures on this page: their layouts and the real captures they use, drawn by The Algothrim's README Kit |
 | `tools/build-install.ps1` | Builds a flavor and installs it on a phone or emulator |
 | `tools/demo-data.sh` | Test videos, a YouTube link, a stream and Jellyfin's demo server on an emulator |
 | `tools/dhu/` | The Desktop Head Unit preset for the Curvv's screen, and a console to drive it |
+
+</details>
 
 ## Known limits
 
