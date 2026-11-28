@@ -70,7 +70,7 @@ An emulator can show a second display at the Curvv's panel size, and DwellPlay c
 adb shell settings put global overlay_display_devices "1920x720/262,should_show_system_decorations"
 adb shell cmd display get-displays                        # note the new display's id, for example 2
 adb shell am broadcast $R -a car --ez on true
-adb shell am start --display 2 -f 0x18000000 -n com.thealgothrim.dwellplay.debug/com.thealgothrim.dwellplay.MainActivity
+adb shell am start --display 2 -f 0x18000000 -n com.thealgothrim.dwellplay.debug/com.thealgothrim.dwellplay.DwellActivity
 adb shell input -d 2 tap 80 155                           # touch that display
 adb shell dumpsys SurfaceFlinger --display-id             # the long id screencap needs
 bash tools/shot.sh car-home <long id>

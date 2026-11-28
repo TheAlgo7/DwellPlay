@@ -10,4 +10,10 @@
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- The Doom theme: only its canvas differs before Compose draws. -->
+    <style name="Theme.DwellPlay.Doom">
+        <item name="android:windowBackground">@color/canvas_doom</item>
+        <item name="android:colorBackground">@color/canvas_doom</item>
+    </style>
 </resources>

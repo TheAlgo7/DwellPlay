@@ -11,4 +11,12 @@
         <item name="android:windowSplashScreenBackground">@color/canvas</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
     </style>
+
+    <!-- The Doom theme's splash (Android 13+ picks it per theme, ui/theme/Themes.kt): the green mark on the cloak's black. -->
+    <style name="Theme.DwellPlay.Doom">
+        <item name="android:windowBackground">@color/canvas_doom</item>
+        <item name="android:colorBackground">@color/canvas_doom</item>
+        <item name="android:windowSplashScreenBackground">@color/canvas_doom</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_doom</item>
+    </style>
 </resources>

@@ -38,6 +38,8 @@ data class Prefs(
     val tmdbKey: String = "",
     /** Identifies this install to Jellyfin (so the server can list and revoke it). */
     val deviceId: String = "",
+    /** The look picked in Settings, by name (ui.theme.AppTheme). Unknown names read as Crimson. */
+    val theme: String = "CRIMSON",
 ) {
   val effectiveYouTubeKey: String?
     get() = youtubeKey.ifBlank { BuildConfig.YOUTUBE_API_KEY }.ifBlank { null }
@@ -69,6 +71,7 @@ class Settings(context: Context) {
         .putString(K_TMDB_KEY, next.tmdbKey)
         .putString(K_AUDIO_LANG, next.audioLanguage)
         .putString(K_TEXT_LANG, next.textLanguage)
+        .putString(K_THEME, next.theme)
         .apply()
   }
 
@@ -90,6 +93,7 @@ class Settings(context: Context) {
         audioLanguage = sp.getString(K_AUDIO_LANG, "").orEmpty(),
         textLanguage = sp.getString(K_TEXT_LANG, "").orEmpty(),
         deviceId = id,
+        theme = sp.getString(K_THEME, "CRIMSON").orEmpty(),
     )
   }
 
@@ -105,5 +109,6 @@ class Settings(context: Context) {
     const val K_TMDB_KEY = "tmdb_key"
     const val K_AUDIO_LANG = "audio_language"
     const val K_TEXT_LANG = "text_language"
+    const val K_THEME = "theme"
   }
 }

@@ -21,7 +21,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.thealgothrim.dwellplay.AppGraph
 import com.thealgothrim.dwellplay.BuildConfig
-import com.thealgothrim.dwellplay.MainActivity
+import com.thealgothrim.dwellplay.DwellActivity
 import com.thealgothrim.dwellplay.core.model.PlaybackDescriptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +64,7 @@ class PlaybackService : MediaLibraryService() {
         PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, DwellActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     session = MediaLibrarySession.Builder(this, player, LibraryCallback()).setSessionActivity(open).build()

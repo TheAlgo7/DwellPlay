@@ -1,45 +1,132 @@
 package com.thealgothrim.dwellplay.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.dwellplay.core.policy.Screen
 
+/** The two looks. Crimson is DwellPlay's own; Doom came over from DepartPlay. */
+enum class AppTheme(val label: String, val blurb: String) {
+  CRIMSON("Crimson", "Graphite and Algothrim crimson."),
+  DOOM("Doom", "Cloak black and stained-glass green.");
+
+  val colors: Colors
+    get() =
+        when (this) {
+          CRIMSON -> CrimsonColors
+          DOOM -> DoomColors
+        }
+
+  companion object {
+    /** Unknown or missing names fall back to Crimson, so an old or edited prefs file never breaks the app. */
+    fun from(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: CRIMSON
+  }
+}
+
 /**
- * Dark Cinema: graphite depth, neutral readable content, crimson for intent.
- * The brand color is for progress and actions, not small text. Safety is never color alone.
+ * One theme's colours. Both are dark cinema: near-black depth, neutral readable content, the accent
+ * for intent (progress, selection, primary actions), never for small text. Safety is never colour alone.
+ */
+@Immutable
+data class Colors(
+    val canvas: Color,
+    val canvasRaised: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val surfaceTop: Color,
+    val hairline: Color,
+    val text: Color,
+    val text2: Color,
+    val text3: Color,
+    val accent: Color,
+    val onAccent: Color,
+) {
+  val glass: Color get() = surface.copy(alpha = 0.92f)
+  val accentSoft: Color get() = accent.copy(alpha = 0.14f)
+  val scrim: Color get() = canvas.copy(alpha = 0.9f)
+}
+
+val CrimsonColors =
+    Colors(
+        canvas = Color(0xFF08090B),
+        canvasRaised = Color(0xFF101115),
+        surface = Color(0xFF17181C),
+        surfaceHigh = Color(0xFF222329),
+        surfaceTop = Color(0xFF2D2E35),
+        hairline = Color(0x18F2F2F2),
+        text = Color(0xFFF2F2F2),
+        text2 = Color(0xFFA9ABB2),
+        text3 = Color(0xFF94969F),
+        accent = Color(0xFFC9183C),
+        onAccent = Color(0xFFF2F2F2),
+    )
+
+/** Doctor Doom: a green-black cloak and the stained-glass green, as on his Fire TV theme. */
+val DoomColors =
+    Colors(
+        canvas = Color(0xFF070C08),
+        canvasRaised = Color(0xFF0D140F),
+        surface = Color(0xFF141C16),
+        surfaceHigh = Color(0xFF1D271F),
+        surfaceTop = Color(0xFF27332A),
+        hairline = Color(0x18EEF2EC),
+        text = Color(0xFFEEF2EC),
+        text2 = Color(0xFFA6AEA5),
+        text3 = Color(0xFF929A91),
+        accent = Color(0xFF6FCB45),
+        // The green is light, so text on it is the cloak's black, not white (contrast 9.6:1).
+        onAccent = Color(0xFF070C08),
+    )
+
+/**
+ * The theme in use, for the whole app. Phone and car windows share it, so a change in Settings on
+ * either screen moves both. Snapshot state: anything that reads a colour during composition, layout
+ * or drawing is redrawn when it changes, which is what lets [Palette] stay a plain object.
+ */
+object ThemeState {
+  var theme by mutableStateOf(AppTheme.CRIMSON)
+}
+
+/**
+ * The current theme's colours, under the names every screen already uses. Read them in composable
+ * code or in drawing; never capture one in a long-lived value, or it misses a theme change.
  */
 object Palette {
-  val Canvas = Color(0xFF08090B)
-  val CanvasRaised = Color(0xFF101115)
-  val Surface = Color(0xFF17181C)
-  val SurfaceHigh = Color(0xFF222329)
-  val SurfaceTop = Color(0xFF2D2E35)
-  val Glass = Color(0xEB17181C)
-  val Hairline = Color(0x18F2F2F2)
-  val Text = Color(0xFFF2F2F2)
-  val Text2 = Color(0xFFA9ABB2)
-  val Text3 = Color(0xFF94969F)
-  val Accent = Color(0xFFC9183C)
-  val OnAccent = Text
-  val AccentSoft = Color(0x24C9183C)
+  private val c: Colors get() = ThemeState.theme.colors
+  val Canvas: Color get() = c.canvas
+  val CanvasRaised: Color get() = c.canvasRaised
+  val Surface: Color get() = c.surface
+  val SurfaceHigh: Color get() = c.surfaceHigh
+  val SurfaceTop: Color get() = c.surfaceTop
+  val Glass: Color get() = c.glass
+  val Hairline: Color get() = c.hairline
+  val Text: Color get() = c.text
+  val Text2: Color get() = c.text2
+  val Text3: Color get() = c.text3
+  val Accent: Color get() = c.accent
+  val OnAccent: Color get() = c.onAccent
+  val AccentSoft: Color get() = c.accentSoft
   val Warning = Color(0xFFFFB85C)
   val Error = Color(0xFFFF6B6B)
-  val Scrim = Color(0xE608090B)
+  val Scrim: Color get() = c.scrim
 }
 
 /** Sizes that change between a phone and a car screen (Google's automotive numbers for the car). */
@@ -72,37 +159,37 @@ data class DwellType(
     val small: TextStyle,
 )
 
-private fun style(size: TextUnit, weight: FontWeight = FontWeight.Normal, line: TextUnit = size * 1.25f, color: Color = Palette.Text) =
+private fun style(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, line: TextUnit = size * 1.25f) =
     TextStyle(fontSize = size, fontWeight = weight, lineHeight = line, color = color)
 
 val CarDims = Dims(76.dp, 88.dp, 44.dp, 36.dp, 24.dp, 32.dp, 24.dp, 36.dp, 336.dp, 12.dp, 24.dp, 128.dp)
 val PhoneDims = Dims(48.dp, 72.dp, 28.dp, 24.dp, 20.dp, 20.dp, 12.dp, 28.dp, 248.dp, 12.dp, 24.dp, 88.dp)
 
 /** Car: 32sp headings, 28sp titles, 24sp is the floor for anything that matters. */
-val CarType =
+fun carType(c: Colors) =
     DwellType(
-        hero = style(40.sp, FontWeight.Medium),
-        heading = style(32.sp, FontWeight.Medium),
-        title = style(28.sp, FontWeight.Medium),
-        body = style(24.sp),
-        meta = style(24.sp, color = Palette.Text2),
-        button = style(24.sp, FontWeight.Medium),
-        small = style(24.sp, color = Palette.Text2),
+        hero = style(40.sp, c.text, FontWeight.Medium),
+        heading = style(32.sp, c.text, FontWeight.Medium),
+        title = style(28.sp, c.text, FontWeight.Medium),
+        body = style(24.sp, c.text),
+        meta = style(24.sp, c.text2),
+        button = style(24.sp, c.text, FontWeight.Medium),
+        small = style(24.sp, c.text2),
     )
 
-val PhoneType =
+fun phoneType(c: Colors) =
     DwellType(
-        hero = style(28.sp, FontWeight.Medium),
-        heading = style(22.sp, FontWeight.Medium),
-        title = style(16.sp, FontWeight.Medium),
-        body = style(16.sp),
-        meta = style(14.sp, color = Palette.Text2),
-        button = style(16.sp, FontWeight.Medium),
-        small = style(12.sp, color = Palette.Text2),
+        hero = style(28.sp, c.text, FontWeight.Medium),
+        heading = style(22.sp, c.text, FontWeight.Medium),
+        title = style(16.sp, c.text, FontWeight.Medium),
+        body = style(16.sp, c.text),
+        meta = style(14.sp, c.text2),
+        button = style(16.sp, c.text, FontWeight.Medium),
+        small = style(12.sp, c.text2),
     )
 
 val LocalDims = staticCompositionLocalOf { PhoneDims }
-val LocalType = staticCompositionLocalOf { PhoneType }
+val LocalType = staticCompositionLocalOf { phoneType(CrimsonColors) }
 val LocalScreen = staticCompositionLocalOf { Screen.PHONE }
 
 val Screen.isCar: Boolean
@@ -130,24 +217,26 @@ private val AndroidAutoCorners = HostCorners(start = 88.dp, end = 168.dp, height
 @Composable
 fun DwellTheme(screen: Screen, content: @Composable () -> Unit) {
   val car = screen.isCar
-  val type = if (car) CarType else PhoneType
+  val theme = ThemeState.theme
+  val c = theme.colors
+  val type = remember(car, theme) { if (car) carType(c) else phoneType(c) }
   val colors =
       darkColorScheme(
-          primary = Palette.Accent,
-          onPrimary = Palette.OnAccent,
-          secondary = Palette.Accent,
-          onSecondary = Palette.OnAccent,
-          background = Palette.Canvas,
-          onBackground = Palette.Text,
-          surface = Palette.Surface,
-          onSurface = Palette.Text,
-          surfaceVariant = Palette.SurfaceHigh,
-          onSurfaceVariant = Palette.Text2,
-          surfaceContainer = Palette.Surface,
-          surfaceContainerHigh = Palette.SurfaceHigh,
-          surfaceContainerHighest = Palette.SurfaceTop,
-          outline = Palette.Hairline,
-          outlineVariant = Palette.Hairline,
+          primary = c.accent,
+          onPrimary = c.onAccent,
+          secondary = c.accent,
+          onSecondary = c.onAccent,
+          background = c.canvas,
+          onBackground = c.text,
+          surface = c.surface,
+          onSurface = c.text,
+          surfaceVariant = c.surfaceHigh,
+          onSurfaceVariant = c.text2,
+          surfaceContainer = c.surface,
+          surfaceContainerHigh = c.surfaceHigh,
+          surfaceContainerHighest = c.surfaceTop,
+          outline = c.hairline,
+          outlineVariant = c.hairline,
           error = Palette.Error,
       )
   val typography =
@@ -171,7 +260,7 @@ fun DwellTheme(screen: Screen, content: @Composable () -> Unit) {
         LocalType provides type,
         LocalScreen provides screen,
         LocalHostCorners provides if (screen == Screen.ANDROID_AUTO) AndroidAutoCorners else HostCorners(),
-        LocalContentColor provides Palette.Text,
+        LocalContentColor provides c.text,
         content = content,
     )
   }

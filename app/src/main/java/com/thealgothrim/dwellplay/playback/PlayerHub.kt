@@ -39,6 +39,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -157,6 +158,9 @@ class PlayerHub(
   private var ytPlaylistIndex = 0
   private var serverSession: ServerPlayback? = null
   private var connecting = false
+  /** The player service dropped mid-title: the next connection puts the title back where it was. */
+  private var controllerRecovery = false
+  private var reconnects = 0
   private var startJob: Job? = null
   private var lastSave = 0L
   private var lastReport = 0L
@@ -178,19 +182,79 @@ class PlayerHub(
     if (_controller.value != null || connecting) return
     connecting = true
     val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-    val future = MediaController.Builder(context, token).buildAsync()
+    val future =
+        MediaController.Builder(context, token)
+            .setListener(
+                object : MediaController.Listener {
+                  override fun onDisconnected(controller: MediaController) = lostController(controller)
+                }
+            )
+            .buildAsync()
     future.addListener(
         {
           connecting = false
           runCatching { future.get() }
               .onSuccess { c ->
+                // The service went away again before the connection finished: let it go, try again.
+                if (!c.isConnected) {
+                  c.release()
+                  reconnectSoon(onlyWhenShown = false)
+                  return@onSuccess
+                }
+                reconnects = 0
                 c.addListener(listener)
                 _controller.value = c
+                if (controllerRecovery) restoreAfterReconnect(c)
+                controllerRecovery = false
               }
               .onFailure { Log.w(TAG, "Player service unavailable", it) }
         },
         ContextCompat.getMainExecutor(context),
     )
+  }
+
+  /** The system stopped the player service (memory, a crash): forget the dead controller and come back. */
+  private fun lostController(controller: MediaController) {
+    if (_controller.value !== controller) return
+    controller.removeListener(listener)
+    _controller.value = null
+    controllerRecovery = true
+    _ui.update { it.copy(playing = false, buffering = false) }
+    if (_now.value?.descriptor is PlaybackDescriptor.Native) {
+      _problem.value = Problem("The player stopped", "Tap Try again to carry on from where you were.")
+      reconnectSoon(onlyWhenShown = true)
+    }
+  }
+
+  /** A few quick tries, further apart each time, while a native title still needs the player. */
+  private fun reconnectSoon(onlyWhenShown: Boolean) {
+    if (reconnects >= 3) return
+    reconnects++
+    scope.launch {
+      delay(300L * reconnects)
+      if ((shown || !onlyWhenShown) && _now.value?.descriptor is PlaybackDescriptor.Native) connect()
+    }
+  }
+
+  /** A fresh player service has nothing loaded: load the current title at its last position. */
+  private fun restoreAfterReconnect(c: MediaController) {
+    val np = _now.value ?: return
+    val d = np.descriptor as? PlaybackDescriptor.Native
+    if (d == null || _loading.value) return
+    val resume = machinePlaying()
+    if (c.currentMediaItem?.mediaId != np.video.id) {
+      RequestHeaders.register(d.uri, d.headers)
+      val item = MediaItems.of(np.video, d)
+      PendingItems.put(item)
+      c.setMediaItem(item, _ui.value.positionMs)
+      applyTrackPrefs(c, newFile = true)
+    }
+    c.volume = if (_muted.value) 0f else 1f
+    if (c.playbackState == Player.STATE_IDLE) c.prepare()
+    // Through the rules again, so a picture hidden for driving stays hidden.
+    apply(machine.on(if (resume) Event.UserPlay else Event.UserPause))
+    _ui.update { it.copy(playing = c.isPlaying, buffering = c.playbackState == Player.STATE_BUFFERING) }
+    _problem.value = null
   }
 
   private suspend fun awaitController(): MediaController {
@@ -312,9 +376,14 @@ class PlayerHub(
   private suspend fun start(video: Video, queue: List<Video>, index: Int, convert: Boolean, startAtMs: Long?, automatic: Boolean) {
     savePosition()
     reportServerStopped()
+    // The new title first, so the pause below reads as switching titles, not as the user pausing.
+    _now.value = NowPlaying(video, null, queue, index)
+    // A slow or failed lookup must not leave the previous title playing under the new one.
+    _controller.value?.pause()
+    youtubeHandle?.stop()
+    _youtube.value = null
     _problem.value = null
     _loading.value = true
-    _now.value = NowPlaying(video, null, queue, index)
     _ui.value = PlayerUi(durationMs = video.durationMs ?: 0, videoAspect = video.aspect)
     val d =
         try {
@@ -325,6 +394,7 @@ class PlayerHub(
           Log.w(TAG, "Can't resolve ${video.id}", e)
           _loading.value = false
           _problem.value = problemFor(e, video)
+          apply(machine.on(Event.Failed))
           return
         }
     _now.value = NowPlaying(video, d, queue, index)
@@ -344,8 +414,11 @@ class PlayerHub(
             try {
               awaitController()
             } catch (e: Exception) {
+              // A newer title cancelled this one: not a failure. The ten-second wait running out is.
+              if (e is CancellationException && e !is TimeoutCancellationException) throw e
               _loading.value = false
-              _problem.value = Problem("The player didn't start", "Close DwellPlay and open it again.")
+              _problem.value = Problem("The player didn't start", "Tap Try again to reconnect.")
+              apply(machine.on(Event.Failed))
               return
             }
         RequestHeaders.register(d.uri, d.headers)
@@ -365,16 +438,18 @@ class PlayerHub(
           stop()
           clearMediaItems()
         }
-        ytPositionMs = d.startSeconds * 1000L
+        // Try again keeps the place it reached; a fresh start uses the saved progress the resolver found.
+        ytPositionMs = startAtMs ?: (d.startSeconds * 1000L)
         ytDurationMs = video.durationMs ?: 0
-        ytPlaylistIndex = 0
+        // A retry stays on the playlist item it was on; its position belongs to that item.
+        if (startAtMs == null) ytPlaylistIndex = 0
         _loading.value = false
         if (Effect.StopAndUnload in effects) {
           _youtube.value = null
           apply(effects)
         } else {
           // The embed starts itself when asked to (autoplay), once it's on screen and ready.
-          _youtube.value = YouTubeRequest(d.youtubeVideoId, d.playlistId, d.startSeconds, Effect.Play in effects, settings.current.captions, ++nonce)
+          _youtube.value = YouTubeRequest(d.youtubeVideoId, d.playlistId, (ytPositionMs / 1000).toInt(), Effect.Play in effects, settings.current.captions, ++nonce, ytPlaylistIndex)
           apply(effects - Effect.Play)
         }
       }
@@ -391,7 +466,11 @@ class PlayerHub(
   private fun rewindIfEnded() {
     when (_now.value?.descriptor) {
       is PlaybackDescriptor.Native -> _controller.value?.let { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0) }
-      is PlaybackDescriptor.YouTube -> if (ytDurationMs > 0 && ytPositionMs >= ytDurationMs - 1_000) youtubeHandle?.seekTo(0.0)
+      is PlaybackDescriptor.YouTube ->
+          if (ytDurationMs > 0 && ytPositionMs >= ytDurationMs - 1_000) {
+            ytPositionMs = 0
+            youtubeHandle?.seekTo(0.0)
+          }
       null -> Unit
     }
   }
@@ -403,7 +482,11 @@ class PlayerHub(
     val np = _now.value ?: return
     when (np.descriptor) {
       is PlaybackDescriptor.Native -> _controller.value?.seekTo(ms.coerceAtLeast(0))
-      is PlaybackDescriptor.YouTube -> youtubeHandle?.seekTo(ms.coerceAtLeast(0) / 1000.0)
+      is PlaybackDescriptor.YouTube -> {
+        // Remembered here too, so a reload of the embed (a layout change, Try again) starts at the new place.
+        ytPositionMs = ms.coerceAtLeast(0)
+        youtubeHandle?.seekTo(ytPositionMs / 1000.0)
+      }
       null -> Unit
     }
     _ui.update { it.copy(positionMs = ms.coerceAtLeast(0)) }
@@ -426,11 +509,22 @@ class PlayerHub(
   }
 
   fun close() {
+    // A title still being looked up must not start after the player has closed.
+    startJob?.cancel()
+    startJob = null
     apply(machine.on(Event.Dismiss))
+    // Also when the rules had nothing loaded, such as a title the car's media screen started.
+    _controller.value?.run {
+      stop()
+      clearMediaItems()
+    }
+    youtubeHandle?.stop()
     _now.value = null
     _problem.value = null
     _youtube.value = null
     _ui.value = PlayerUi()
+    _loading.value = false
+    _carPlayerWanted.value = false
   }
 
   fun setCaptions(on: Boolean) {
@@ -517,7 +611,8 @@ class PlayerHub(
 
   fun currentPositionMs(): Long =
       when (_now.value?.descriptor) {
-        is PlaybackDescriptor.Native -> _controller.value?.currentPosition ?: 0
+        // Without a controller (the service just dropped), the last position shown is the best known.
+        is PlaybackDescriptor.Native -> _controller.value?.currentPosition ?: _ui.value.positionMs
         is PlaybackDescriptor.YouTube -> ytPositionMs
         null -> 0
       }
@@ -576,16 +671,20 @@ class PlayerHub(
   private val listener =
       object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+          // A dying controller reports "stopped" on its way out; that is not the user pausing.
+          if (_controller.value?.isConnected != true) return
           if (_now.value?.descriptor is PlaybackDescriptor.Native) _ui.update { it.copy(playing = isPlaying) }
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+          if (_controller.value?.isConnected != true) return
           if (_now.value?.descriptor !is PlaybackDescriptor.Native) return
           _ui.update { it.copy(buffering = state == Player.STATE_BUFFERING) }
           if (state == Player.STATE_ENDED) onEnded()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+          if (_controller.value?.isConnected != true) return
           if (_now.value?.descriptor !is PlaybackDescriptor.Native) return
           if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
           // Paused or played from outside (a call, the notification, the car's controls): keep the

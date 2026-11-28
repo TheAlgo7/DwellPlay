@@ -64,16 +64,12 @@
           car screen resizes.
         -->
         <activity
-            android:name=".MainActivity"
+            android:name=".DwellActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="false"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- "Share to DwellPlay" from the YouTube app or a browser. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -88,6 +84,35 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!--
+          The home screen entry, one per theme so the icon matches the look picked in Settings.
+          ui/theme/Themes.kt enables one and disables the other when the app leaves the screen.
+          The Crimson one keeps the name the activity itself had up to 0.3.1, so home screen
+          shortcuts made then still find it after the update.
+        -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherDoom"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_doom"
+            android:roundIcon="@mipmap/ic_launcher_doom"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".playback.PlaybackService"

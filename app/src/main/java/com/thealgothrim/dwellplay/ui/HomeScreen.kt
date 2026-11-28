@@ -58,6 +58,8 @@ fun HomeScreen(screen: Screen, nav: AppNav, actions: AppActions, railNavigation:
 
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = dims.gap, bottom = dims.section * 2 + LocalChromeInsets.current.bottom), verticalArrangement = Arrangement.spacedBy(dims.section + if (screen.isCar) 0.dp else 8.dp)) {
     item { HomeHeader(screen, showSettings = !railNavigation, onSettings = { actions.goTo(Tab.SETTINGS) }) }
+    // Copy a link anywhere, open DwellPlay, one tap plays it. Phones only: links get copied there.
+    if (!screen.isCar) item { PasteLinkBar(actions, Modifier.gutters().padding(top = 4.dp)) }
     if (nothingYet) item { Welcome(access != PhoneVideos.Access.NONE, actions) }
     // Rows only exist when they have something in them, so empty ones leave no gaps.
     if (continueWatching.isNotEmpty()) item { CardRow("Continue watching", continueWatching, progressOf, actions.open, manage) }

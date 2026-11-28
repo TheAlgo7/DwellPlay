@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="canvas">#FF08090B</color>
+    <!-- The Doom theme's canvas, the cloak's green-black. -->
+    <color name="canvas_doom">#FF070C08</color>
 </resources>

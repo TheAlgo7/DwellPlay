@@ -1,7 +1,5 @@
 package com.thealgothrim.dwellplay.ui
 
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.clickable
 import com.thealgothrim.dwellplay.core.films.FilmChoice
 import coil3.compose.AsyncImage
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -38,8 +37,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -48,7 +50,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.thealgothrim.dwellplay.AppGraph
 import com.thealgothrim.dwellplay.core.jellyfin.JellyfinAuthException
-import com.thealgothrim.dwellplay.core.links.Links
 import com.thealgothrim.dwellplay.core.model.MediaRef
 import com.thealgothrim.dwellplay.core.model.SourceType
 import com.thealgothrim.dwellplay.core.model.Video
@@ -88,24 +89,17 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
   val dims = LocalDims.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  var url by remember { mutableStateOf(clipboardLink(context).orEmpty()) }
+  // Starts empty on purpose. Pre-filling it from the clipboard put the cursor at the start of the
+  // link, so pasting again (the natural thing to do) spliced a second link into the first.
+  var url by remember { mutableStateOf("") }
   var name by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
-
-  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading)
-  Text(
-      if (youtube) "Paste a youtube.com or youtu.be link. Next time, share it from the YouTube app instead: tap Share, then DwellPlay."
-      else "An HLS (.m3u8), DASH (.mpd) or video file link that you own or have rights to.",
-      style = type.meta,
-  )
-  DwellField(url, if (youtube) "YouTube link" else "Link", { url = it; error = null }, keyboardType = KeyboardType.Uri)
-  if (!youtube) DwellField(name, "Name (optional)", { name = it })
-  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
-  ButtonRow {
-    ActionButton("Paste", { clipboardText(context)?.let { url = it; error = null } })
-    ActionButton("Cancel", onDismiss)
-    ActionButton(if (busy) "Adding" else "Add", enabled = url.isNotBlank() && !busy, primary = true, onClick = {
+  // The keyboard comes up with the dialog, so the dialog settles once instead of jumping on the first tap.
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+  val add = {
+    if (url.isNotBlank() && !busy) {
       busy = true
       scope.launch {
         when (val r = AppGraph.library.addLink(url, name)) {
@@ -117,7 +111,31 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
         }
         busy = false
       }
-    })
+    }
+  }
+
+  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading)
+  Text(
+      if (youtube) "Paste a youtube.com or youtu.be link. Next time, share it from the YouTube app instead: tap Share, then DwellPlay."
+      else "An HLS (.m3u8), DASH (.mpd) or video file link that you own or have rights to.",
+      style = type.meta,
+  )
+  DwellField(
+      url,
+      if (youtube) "YouTube link" else "Link",
+      { url = it; error = null },
+      keyboardType = KeyboardType.Uri,
+      modifier = Modifier.focusRequester(focus),
+      imeAction = if (youtube) ImeAction.Go else ImeAction.Next,
+      onImeAction = if (youtube) add else null,
+  )
+  if (!youtube) DwellField(name, "Name (optional)", { name = it }, imeAction = ImeAction.Go, onImeAction = add)
+  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
+  ButtonRow {
+    // Replaces what is in the box rather than adding to it, and keeps just the link from shared text.
+    ActionButton("Paste", { (clipboardLink(context) ?: clipboardText(context))?.let { url = it; error = null } })
+    ActionButton("Cancel", onDismiss)
+    ActionButton(if (busy) "Adding" else "Add", enabled = url.isNotBlank() && !busy, primary = true, onClick = add)
   }
 }
 
@@ -298,18 +316,22 @@ fun DwellField(
     onChange: (String) -> Unit,
     password: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
+    modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Default,
+    onImeAction: (() -> Unit)? = null,
 ) {
   val type = LocalType.current
   val dims = LocalDims.current
   OutlinedTextField(
       value = value,
       onValueChange = onChange,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = modifier.fillMaxWidth(),
       textStyle = type.body,
       singleLine = true,
       label = { Text(label, style = type.meta) },
       visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-      keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, autoCorrectEnabled = false),
+      keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, autoCorrectEnabled = false, imeAction = imeAction),
+      keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() ?: defaultKeyboardAction(imeAction) }),
       shape = RoundedCornerShape(dims.corner),
       colors =
           OutlinedTextFieldDefaults.colors(
@@ -320,9 +342,3 @@ fun DwellField(
           ),
   )
 }
-
-private fun clipboardText(context: Context): String? =
-    runCatching { context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() }.getOrNull()?.trim()
-
-/** Pre-fills the link box when the clipboard already holds a link. */
-private fun clipboardLink(context: Context): String? = clipboardText(context)?.let { Links.firstUrl(it) }

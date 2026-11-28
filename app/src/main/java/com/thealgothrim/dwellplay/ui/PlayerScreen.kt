@@ -115,6 +115,16 @@ fun PlayerScreen(screen: Screen, wide: Boolean, onClose: () -> Unit, actions: Ap
   val hub = AppGraph.hub
   val now by hub.now.collectAsState()
   val np = now ?: return
+  // A film must not dim and lock the screen as it plays. Paused, or with the picture hidden or on
+  // the car, the screen's own timeout applies again.
+  val view = LocalView.current
+  val playingHere by playerField { it.playing || it.buffering }
+  val safety by hub.safety.collectAsState()
+  val keepAwake = playingHere && !pictureOnCar && safety is SafetyMachine.State.Watching
+  DisposableEffect(view, keepAwake) {
+    view.keepScreenOn = keepAwake
+    onDispose { view.keepScreenOn = false }
+  }
   var theater by rememberSaveable { mutableStateOf(false) }
   var tracksOpen by remember { mutableStateOf(false) }
   // Full screen draws edge to edge under hidden system bars; the other layouts keep clear of them.

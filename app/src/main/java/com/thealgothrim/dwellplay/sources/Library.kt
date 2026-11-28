@@ -86,6 +86,24 @@ class Library(
   private val foldersRaw = HashMap<String, List<Video>>()
 
   init {
+    // Before 0.4.0 a link added twice was saved twice. Keep the newest of each, and give it the
+    // watch progress and history of the copies that go.
+    val links = store.current.saved
+    val keyOf = { v: Video -> (v.ref as? MediaRef.Stream)?.url ?: v.id }
+    val keep = links.distinctBy(keyOf)
+    if (keep.size != links.size) {
+      val keptFor = keep.associateBy(keyOf)
+      val moved = links.filter { keptFor.getValue(keyOf(it)).id != it.id }.associate { it.id to keptFor.getValue(keyOf(it)) }
+      store.update { d ->
+        val progress = d.progress.toMutableMap()
+        for ((gone, kept) in moved) progress.remove(gone)?.let { p -> progress.putIfAbsent(kept.id, p) }
+        d.copy(
+            saved = keep,
+            progress = progress,
+            recent = d.recent.map { v -> moved[v.id] ?: v }.distinctBy { it.id },
+        )
+      }
+    }
     // A film's artwork arriving later redraws the lists it is in.
     scope.launch {
       films.art.collect {
@@ -240,16 +258,19 @@ class Library(
           AddResult.Added(v)
         }
         is LinkKind.Stream -> {
+          // The same link added again moves to the top instead of showing twice, keeping its progress.
+          val existing = store.current.saved.firstOrNull { (it.ref as? MediaRef.Stream)?.url == kind.url }
           val v =
-              Video(
-                  id = "stream:${UUID.randomUUID()}",
-                  sourceId = STREAMS_SOURCE_ID,
-                  type = SourceType.STREAM,
-                  title = name?.takeIf { it.isNotBlank() } ?: Links.defaultName(kind.url),
-                  subtitle = Uri.parse(kind.url).host,
-                  ref = MediaRef.Stream(kind.url, kind.kind),
-                  addedAtMs = System.currentTimeMillis(),
-              )
+              existing?.copy(title = name?.takeIf { it.isNotBlank() } ?: existing.title)
+                  ?: Video(
+                      id = "stream:${UUID.randomUUID()}",
+                      sourceId = STREAMS_SOURCE_ID,
+                      type = SourceType.STREAM,
+                      title = name?.takeIf { it.isNotBlank() } ?: Links.defaultName(kind.url),
+                      subtitle = Uri.parse(kind.url).host,
+                      ref = MediaRef.Stream(kind.url, kind.kind),
+                      addedAtMs = System.currentTimeMillis(),
+                  )
           save(v)
           AddResult.Added(v)
         }

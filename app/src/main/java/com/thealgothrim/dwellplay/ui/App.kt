@@ -295,7 +295,7 @@ private fun TabContent(nav: AppNav, screen: Screen, actions: AppActions, railNav
     Tab.LIBRARY -> LibraryScreen(nav, actions)
     Tab.SEARCH -> SearchScreen(actions)
     Tab.SOURCES -> SourcesScreen(actions)
-    Tab.SETTINGS -> SettingsScreen(screen)
+    Tab.SETTINGS -> SettingsScreen(screen, onBack = if (railNavigation) null else ({ nav.tab = Tab.HOME }))
   }
 }
 
