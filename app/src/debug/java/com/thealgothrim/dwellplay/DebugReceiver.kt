@@ -1,11 +1,15 @@
 package com.thealgothrim.dwellplay
 
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.thealgothrim.dwellplay.core.model.SourceType
 import com.thealgothrim.dwellplay.sources.AddResult
+import com.thealgothrim.dwellplay.ui.theme.AppTheme
+import com.thealgothrim.dwellplay.ui.theme.Themes
 import kotlinx.coroutines.launch
 
 /**
@@ -19,6 +23,10 @@ import kotlinx.coroutines.launch
  *   adb shell am broadcast $R -a drive --ez on true                          (pretend the car moves / parks again)
  *   adb shell am broadcast $R -a car --ez on true                            (a second display counts as Android Auto's)
  *   adb shell am broadcast $R -a only --es files "a.mp4|b.mp4"                (phone videos: only these files; "" for all)
+ *   adb shell am broadcast $R -a seek --el ms 60000                          (jump to a position)
+ *   adb shell am broadcast $R -a disconnect                                   (drop the player service connection, to test recovery)
+ *   adb shell am broadcast $R -a clip --es text "https://youtu.be/..."          (put text on the clipboard)
+ *   adb shell am broadcast $R -a theme --es name DOOM                         (CRIMSON or DOOM)
  *   adb shell am broadcast $R -a resume | toggle | close | convert | state
  */
 class DebugReceiver : BroadcastReceiver() {
@@ -74,12 +82,16 @@ class DebugReceiver : BroadcastReceiver() {
           "resume" -> hub.resumeVideo()
           "toggle" -> hub.togglePlay()
           "mute" -> hub.setMuted(intent.getBooleanExtra("on", true))
+          "clip" -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", intent.getStringExtra("text").orEmpty()))
           "close" -> hub.close()
+          "seek" -> hub.seekTo(intent.getLongExtra("ms", 0))
+          "disconnect" -> hub.controller.value?.release()
+          "theme" -> Themes.choose(AppGraph.settings, AppTheme.from(intent.getStringExtra("name")))
           "state" -> Unit
           "library" -> library.phone.value.forEach { Log.i(TAG, "library: ${it.title} | ${it.subtitle} | ${it.artworkUrl}") }
           else -> Log.w(TAG, "unknown action ${intent.action}")
         }
-        Log.i(TAG, "state: now=${hub.now.value?.video?.id} safety=${hub.safety.value} ui=${hub.ui.value} problem=${hub.problem.value} youtube=${hub.youtube.value}")
+        Log.i(TAG, "state: now=${hub.now.value?.video?.id} connected=${hub.controller.value?.isConnected} safety=${hub.safety.value} ui=${hub.ui.value} problem=${hub.problem.value} youtube=${hub.youtube.value}")
       } catch (e: Exception) {
         Log.w(TAG, "${intent.action} failed", e)
       } finally {

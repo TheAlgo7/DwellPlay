@@ -40,7 +40,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1030 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
 
-adb shell am start -n $PKG/com.thealgothrim.dwellplay.MainActivity >/dev/null
+adb shell am start -n $PKG/com.thealgothrim.dwellplay.DwellActivity >/dev/null
 sleep 5
 adb shell am broadcast $R -a add --es text "https://youtu.be/dQw4w9WgXcQ" >/dev/null
 adb shell am broadcast $R -a add --es text "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" --es name "'Mux test stream'" >/dev/null

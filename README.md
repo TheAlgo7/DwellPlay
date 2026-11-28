@@ -75,6 +75,7 @@ It is a personal project, built first for one car: a Tata Curvv with a 10.25-inc
 - **Made for a parked car, on any head unit.** Wide panoramic screens (Tata Curvv, Nexon) get the picture and a control panel side by side. 16:9 screens (VW and Skoda 10-inch, Maruti 9-inch) play full screen. 7-inch screens keep the dock and the now-playing card on one row. Targets are 76dp and text 24sp or larger in the car, the scale Google asks for.
 - **The phone as the remote.** While Android Auto is connected, anything picked on the phone plays on the car screen, which opens its player by itself.
 - **Resume where you stopped.** Watch progress is kept for everything, and Continue watching brings it back on the phone and in the car.
+- **Copy a link, tap once.** Copy a YouTube or stream link anywhere, open DwellPlay, and the bar at the top of Home adds it with one tap, no pasting. It then offers to play it. Pasting a link into Search plays it too.
 - **YouTube done properly.** Shared links play in YouTube's official embedded player with nothing drawn over it. The controls column sits in the black bar beside the picture, and a tap on the picture shows or hides it. Search works with a free YouTube Data API key.
 - **Jellyfin.** Sign in to your own server. It sends the original file when the car can play it and converts it on the fly when it can't.
 - **Costs nothing to run.** No accounts, no servers of our own, no analytics.
@@ -85,7 +86,8 @@ It is a personal project, built first for one car: a Tata Curvv with a 10.25-inc
 - **Player gestures.** Tap to show or hide the controls. Double-tap the left or right of the picture to skip back or forward, and keep tapping to skip further; double-tap the middle to pause. Skips are 5 or 10 seconds, your choice in Settings.
 - **Audio language and subtitles.** Dual-audio films get a language picker, and the language you pick is tried first in the next film. Subtitles from the file show on the picture, lifted above the controls while they are up.
 - **Film artwork.** Films in your DwellPlay folder get their official artwork, with the title on it, and their proper name: "Spider-Man Brand New Day (2026) 1080p Dual Audio" becomes *Spider-Man: Brand New Day*, 2026. Clips keep their own names and show art from the film they come from. Lookups use TMDB and send only the name and year read from the file name.
-- **Navigation shared with WearWise and Dueline.** A floating pill of icon tabs on the phone, where the current tab opens into a crimson pill with its name, and the same pill standing upright beside the content on a wide car screen. Both are liquid glass: on Android 13 and later a GPU shader bends what scrolls underneath along the rim.
+- **Two looks.** Crimson, DwellPlay's own graphite and Algothrim red, or Doom, cloak black and stained-glass green. Pick one in Settings > Look and every screen, the glass, the splash and the home screen icon follow it.
+- **Navigation shared with WearWise and Dueline.** A floating pill of icon tabs on the phone, where the current tab opens into a pill in the theme's colour with its name, and the same pill standing upright beside the content on a wide car screen. Both are liquid glass: on Android 13 and later a GPU shader bends what scrolls underneath along the rim.
 - **Full screen without clutter.** Title at the top, one glass bar along the bottom with transport, the seek line with its times, mute and the picture options. On a narrow screen the bar becomes two rows with the transport centred. Nothing sits in the top corners, where Android Auto takes the touches. On the phone, full screen hides the status and navigation bars.
 - **Your own folder.** Phone videos come only from **Movies › DwellPlay**, the way some apps keep their own folder. The rest of the phone never appears unless you add a folder in Sources.
 
@@ -141,7 +143,7 @@ flowchart LR
 - **One app, two builds.** `personal` reaches Android Auto today through its parked-app route, which accepts only games for now, so it declares itself one; keep it to sideloading or Play's internal testing. `store` carries the honest video declaration for Android Automotive OS and for Android Auto when Google opens video apps (announced May 2026).
 - **One coordinator.** `PlayerHub` owns playback for every window, the phone's and the car's, and runs each change through the safety state machine in `core`, plain Kotlin with no Android in it.
 - **Two windows.** Android Auto starts its own entry (`CarActivity`, a separate task), so the phone and the car screen each keep a DwellPlay window and the phone can act as the remote.
-- **The mark is geometry.** [tools/icon/mark.py](tools/icon/mark.py) builds the italic D from two angles and circular fillets, and writes the launcher icon, the themed icon, the status bar icon, the splash and the in-app wordmark from it.
+- **The mark is geometry.** [tools/icon/mark.py](tools/icon/mark.py) builds the italic D from two angles and circular fillets, and writes the launcher icon, the themed icon, the status bar icon, the splash and the in-app wordmark from it, in both themes. The home screen icon is one of two activity aliases, switched when the app leaves the screen.
 
 More in [docs/architecture.md](docs/architecture.md), [docs/android-auto.md](docs/android-auto.md) and [DESIGN.md](DESIGN.md).
 

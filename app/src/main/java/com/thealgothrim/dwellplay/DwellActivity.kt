@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import com.thealgothrim.dwellplay.car.AutomotiveRestrictions
@@ -30,6 +31,8 @@ import com.thealgothrim.dwellplay.ui.AppNav
 import com.thealgothrim.dwellplay.ui.DwellApp
 import com.thealgothrim.dwellplay.ui.Tab
 import com.thealgothrim.dwellplay.ui.theme.DwellTheme
+import com.thealgothrim.dwellplay.ui.theme.ThemeState
+import com.thealgothrim.dwellplay.ui.theme.Themes
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 
@@ -38,7 +41,7 @@ import kotlinx.coroutines.Job
  * parked app), or an Android Automotive OS car. It tells the player hub when it's visible and, on
  * Android Automotive OS, when driving restrictions are on; the hub's safety rules do the rest.
  */
-open class MainActivity : ComponentActivity() {
+open class DwellActivity : ComponentActivity() {
   private var screen by mutableStateOf(Screen.PHONE)
   private var restricted by mutableStateOf(false)
   private var visible = false
@@ -54,6 +57,8 @@ open class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     AppGraph.init(application)
     screen = CarScreens.detect(this)
+    // A recreated window goes back to the player it was showing.
+    if (savedInstanceState?.getBoolean(KEY_PLAYER_OPEN) == true && AppGraph.hub.now.value != null) nav.playerOpen = true
     if (screen == Screen.AUTOMOTIVE) {
       val r = AutomotiveRestrictions(this).also { restrictions = it }
       r.start()
@@ -66,6 +71,8 @@ open class MainActivity : ComponentActivity() {
     }
     // Android Auto's connection state loads a moment after start: look again when it does.
     lifecycleScope.launch { CarScreens.connection.collect { redetect() } }
+    // The next cold start's splash wears the theme picked in Settings.
+    lifecycleScope.launch { snapshotFlow { ThemeState.theme }.collect { Themes.syncSplash(this@DwellActivity) } }
     AppGraph.hub.connect()
     handleIntent(intent)
     setContent { DwellTheme(screen) { DwellApp(screen, restricted && screen == Screen.AUTOMOTIVE, nav) } }
@@ -75,6 +82,8 @@ open class MainActivity : ComponentActivity() {
     super.onStart()
     visible = true
     report()
+    // The player service may have gone while the app was away: connect again (a no-op if connected).
+    AppGraph.hub.connect()
     // New downloads show up without a manual refresh.
     AppGraph.library.refreshPhone()
   }
@@ -90,6 +99,11 @@ open class MainActivity : ComponentActivity() {
     AppGraph.hub.forgetWindow(windowId)
     restrictions?.stop()
     super.onDestroy()
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean(KEY_PLAYER_OPEN, nav.playerOpen)
+    super.onSaveInstanceState(outState)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
@@ -144,9 +158,15 @@ open class MainActivity : ComponentActivity() {
                 title = displayName(uri) ?: "Video",
                 ref = MediaRef.Content(uri.toString(), intent.type),
             )
-        AppGraph.hub.play(video)
         nav.playerOpen = true
-        if (screen == Screen.PHONE && CarScreens.projecting) AppGraph.hub.sendPictureToCar()
+        // A cold start must report this window before playback asks whether a picture may show.
+        lifecycleScope.launch {
+          lifecycle.withStarted {
+            report()
+            AppGraph.hub.play(video)
+            if (screen == Screen.PHONE && CarScreens.projecting) AppGraph.hub.sendPictureToCar()
+          }
+        }
       }
       else ->
           // Android Auto reopens a parked app that has something playing with this action
@@ -198,4 +218,8 @@ open class MainActivity : ComponentActivity() {
           }
           .getOrNull()
           ?.let { PhoneVideos.niceTitle(null, it) }
+
+  private companion object {
+    const val KEY_PLAYER_OPEN = "playerOpen"
+  }
 }

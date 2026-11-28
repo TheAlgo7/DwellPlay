@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.util.Log
 import android.util.Size as AndroidSize
 import java.io.File
 import coil3.ImageLoader
@@ -45,15 +46,30 @@ class VideoFrameFetcher(private val context: Context, private val data: VideoFra
     return try {
       retriever.setDataSource(context, uri)
       val durationUs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000
-      if (durationUs <= 0) return retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h)
-      listOf(0.12, 0.25, 0.4, 0.55, 0.7)
-          .mapNotNull { f -> runCatching { retriever.getScaledFrameAtTime((durationUs * f).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h) }.getOrNull() }
-          .maxByOrNull { vividness(it) }
+      val times = if (durationUs <= 0) listOf(0L) else listOf(0.12, 0.25, 0.4, 0.55, 0.7).map { (durationUs * it).toLong() }
+      times.mapNotNull { t -> frameAt(retriever, t, w, h) }.maxByOrNull { vividness(it) }
+          .also { if (it == null) Log.w(TAG, "No frame decoded from $uri") }
     } catch (e: Exception) {
+      Log.w(TAG, "Can't read $uri for a still", e)
       null
     } finally {
       runCatching { retriever.release() }
     }
+  }
+
+  /**
+   * A still at [timeUs], scaled to fit [w] x [h]. Some decoders return nothing when asked for a scaled
+   * frame of a shape other than 16:9 (2.4:1 films on the emulator's decoder), so a full-size frame
+   * scaled here is the fallback.
+   */
+  private fun frameAt(retriever: MediaMetadataRetriever, timeUs: Long, w: Int, h: Int): Bitmap? =
+      runCatching { retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h) }.getOrNull()
+          ?: runCatching { retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { fitInside(it, w, h) } }.getOrNull()
+
+  private fun fitInside(b: Bitmap, w: Int, h: Int): Bitmap {
+    val scale = minOf(w.toFloat() / b.width, h.toFloat() / b.height, 1f)
+    if (scale >= 1f) return b
+    return Bitmap.createScaledBitmap(b, (b.width * scale).toInt().coerceAtLeast(1), (b.height * scale).toInt().coerceAtLeast(1), true).also { if (it !== b) b.recycle() }
   }
 
   class Factory(private val context: Context) : Fetcher.Factory<VideoFrame> {
@@ -88,6 +104,8 @@ private fun vividness(b: Bitmap): Double {
   }
   return contrast + (sat / n) * 60 - exposure
 }
+
+private const val TAG = "VideoFrames"
 
 class VideoFrameKeyer : Keyer<VideoFrame> {
   override fun key(data: VideoFrame, options: Options): String = "frame:${data.uri}"

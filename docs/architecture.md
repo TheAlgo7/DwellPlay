@@ -17,7 +17,7 @@ Kept from the report: large car typography and targets, YouTube only through the
 
 ## One app, three screens
 
-`MainActivity` is the only activity. `CarScreens.detect` works out where it is:
+`DwellActivity` is the only activity (`MainActivity` and `LauncherDoom` are its two home screen entries, one per theme). `CarScreens.detect` works out where it is:
 
 - **Phone**: the default display.
 - **Android Auto**: a display other than the phone's while Android Auto is projecting. Android Auto decides when a parked app may be shown and takes the screen away when the car moves.

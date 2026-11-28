@@ -74,3 +74,13 @@ Build personal and store variants, run meaningful safety regressions, inspect ph
 **Seek bar.** The board's: a thin crimson line on a neutral track with a white thumb that grows under a finger.
 
 **Phone as remote.** While Android Auto is connected the phone player shows artwork, "Playing on the car screen" and the controls, never the picture.
+
+## 0.4.0 additions (28 November 2026)
+
+**Two themes.** DepartPlay's look came back into DwellPlay as a choice, after the separate passenger app was retired. Crimson stays the default; Doom is the cloak's green-black (#070C08 canvas) with stained-glass green (#6FCB45) for intent. The green is light, so text and icons on it are the cloak's black (9.6:1), never white. Everything reads colours through `Palette`, which follows one app-wide `ThemeState`, so the phone and the car change together. The mark is drawn white and tinted with the accent. The splash follows the theme on Android 13 and newer. The home screen icon is one of two activity aliases (Crimson keeps the old `.MainActivity` name, so shortcuts survive the update), switched only once no DwellPlay window shows and nothing plays, because the switch removes the task it started. Android Auto's car-screen entry keeps the app icon.
+
+**Settings.** Four tabs (Playback, Look, Online, About), each about one phone screen. A setting's state is a word in a pill, On in the accent or Off in a neutral surface, never a switch or a tick. Named choices (Fit or Fill, 5 or 10 seconds) are a capsule whose chosen segment fills with the accent. The tab bar marks the open tab with a lifted surface instead, keeping the accent for states. Themes are picked from two pictures, each a small DwellPlay drawn in its own colours. API keys show their status and open a field only when asked. Content stops at about 920dp so rows don't stretch across a car panel.
+
+**Library.** Source and folder chips wrap onto another line instead of scrolling sideways off a phone.
+
+**One-tap add.** Home on the phone opens with a bar under the header. It looks at the clipboard's description only (Android's own link classification, Android 12+), which never shows the "pasted from your clipboard" notice: with a link copied it reads "Add the link you copied" with an accent Add, and one tap saves it, like a magnet link. It then shows the video's picture, "Added" and its title, with Play. With nothing usable copied, the tap opens the add box. The add box no longer fills itself from the clipboard: that left the cursor at the start of the link, so pasting again spliced two links together. It opens with the keyboard up and its Paste button replaces the box's text. A car screen doesn't show the bar.

@@ -6,4 +6,4 @@ package com.thealgothrim.dwellplay
  * stacked the new screen onto the car's task, on the car display (seen on the head unit 2026-10-03),
  * so the phone could never act as the remote.
  */
-class CarActivity : MainActivity()
+class CarActivity : DwellActivity()

@@ -14,5 +14,5 @@ if ($Serial) { $target = @("-s", $Serial) }
 & adb @target install -r $apk
 if ($Launch) {
   & adb @target shell am force-stop com.thealgothrim.dwellplay.debug
-  & adb @target shell am start -n com.thealgothrim.dwellplay.debug/com.thealgothrim.dwellplay.MainActivity
+  & adb @target shell am start -n com.thealgothrim.dwellplay.debug/com.thealgothrim.dwellplay.DwellActivity
 }

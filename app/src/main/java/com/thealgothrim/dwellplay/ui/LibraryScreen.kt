@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +58,7 @@ import com.thealgothrim.dwellplay.ui.theme.isCar
 
 private data class SourceEntry(val id: String, val name: String, val type: SourceType, val count: Int?)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(nav: AppNav, actions: AppActions) {
   val library = AppGraph.library
@@ -92,8 +95,13 @@ fun LibraryScreen(nav: AppNav, actions: AppActions) {
       }
     } else {
       Column(Modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          items(entries, key = { it.id }) { e -> SourceChip(e, e.id == selected.id) { select(e.id) } }
+        // The sources wrap onto another line rather than running off the side of a phone.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = gutterStart(), end = dims.gutter, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          for (e in entries) key(e.id) { SourceChip(e, e.id == selected.id) { select(e.id) } }
         }
         Box(Modifier.weight(1f)) { SourceContent(selected, nav, actions) }
       }
@@ -193,6 +201,7 @@ private fun SourceContent(entry: SourceEntry, nav: AppNav, actions: AppActions) 
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhoneLibrary(phone: List<Video>, access: PhoneVideos.Access, actions: AppActions) {
   val dims = LocalDims.current
@@ -204,9 +213,13 @@ private fun PhoneLibrary(phone: List<Video>, access: PhoneVideos.Access, actions
   Column(Modifier.fillMaxSize()) {
     if (access == PhoneVideos.Access.SOME) InlineNotice("Showing only the videos you picked.", "Allow all", actions.askPhoneAccess)
     if (folders.size > 1) {
-      LazyRow(contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { FilterChip("All", folder == null) { folder = null } }
-        items(folders) { f -> FilterChip(f, folder == f) { folder = f } }
+      FlowRow(
+          Modifier.fillMaxWidth().padding(start = gutterStart(), end = dims.gutter, top = 8.dp, bottom = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        FilterChip("All", folder == null) { folder = null }
+        for (f in folders) key(f) { FilterChip(f, folder == f) { folder = f } }
       }
     }
     if (shown.isEmpty()) {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,10 +32,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
@@ -57,13 +60,18 @@ import com.thealgothrim.dwellplay.ui.theme.LocalDims
 import com.thealgothrim.dwellplay.ui.theme.LocalType
 import com.thealgothrim.dwellplay.ui.theme.Palette
 
-/** The crimson mark and the name, as on the brand board. The mark follows the text's font scale. */
+/** The mark in the theme's accent and the name, as on the brand board. The mark follows the text's font scale. */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
   val style = LocalType.current.heading.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em)
   val markHeight = with(LocalDensity.current) { style.fontSize.toDp() } * 0.86f
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    Image(rememberVectorPainter(Icons.Monogram), contentDescription = null, modifier = Modifier.height(markHeight).aspectRatio(Icons.MARK_ASPECT))
+    Image(
+        rememberVectorPainter(Icons.Monogram),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(Palette.Accent),
+        modifier = Modifier.height(markHeight).aspectRatio(Icons.MARK_ASPECT),
+    )
     Spacer(Modifier.width(markHeight * 0.42f))
     Text("DwellPlay", style = style, maxLines = 1)
   }
@@ -172,11 +180,16 @@ fun CardRow(
 ) {
   if (videos.isEmpty()) return
   val dims = LocalDims.current
+  val state = rememberLazyListState()
+  // A title arriving at the front (the one just watched, in Continue watching) comes into view. The
+  // list keeps the old first card in place by default, which left the new one cut off on the left.
+  val first = videos.first().id
+  LaunchedEffect(first) { if (state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
   Column {
     SectionHeader(title, Modifier.gutters(), action)
     Spacer(Modifier.height(dims.gap / 2))
     // Rows start clear of the car rail but scroll underneath its glass.
-    LazyRow(contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+    LazyRow(state = state, contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
       items(videos, key = { it.id }) { v -> MediaCard(v, progressOf(v), onClick = { onOpen(v, videos) }, onLongClick = onLongClick?.let { { it(v) } }) }
     }
   }

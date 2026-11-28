@@ -24,7 +24,7 @@ function setup(apiAvailable = true) {
     this.time = 0;
     this.index = 0;
     players.push(this);
-    for (const name of ['playVideo', 'pauseVideo', 'stopVideo', 'destroy', 'loadPlaylist', 'cuePlaylist', 'loadVideoById', 'cueVideoById']) {
+    for (const name of ['playVideo', 'pauseVideo', 'stopVideo', 'destroy', 'loadPlaylist', 'cuePlaylist', 'loadVideoById', 'cueVideoById', 'seekTo']) {
       this[name] = arg => calls.push([name, arg]);
     }
     this.getPlayerState = () => this.state;
@@ -132,6 +132,42 @@ check('a ready player receives immediate transport controls', () => {
   h.ctx.dwell.load('one', null, 0, false, false, 0); h.ready();
   h.ctx.dwell.play(); h.ctx.dwell.pause();
   assert.deepEqual(h.calls.slice(-2).map(c => c[0]), ['playVideo', 'pauseVideo']);
+});
+
+check('seek before API ready restores latest position without starting paused video', () => {
+  const h = setup(false);
+  h.ctx.dwell.load('one', null, 27, false, false, 0);
+  h.ctx.dwell.seek(62); h.api(); h.ready();
+  assert.equal(h.players[0].options.playerVars.start, 62);
+  assert.deepEqual(h.calls.slice(-1), [['pauseVideo', undefined]]);
+  assert.ok(!h.calls.some(c => c[0] === 'seekTo' || c[0] === 'playVideo'));
+});
+check('paused video sought while iframe loads is cued at the new place, never played', () => {
+  const h = setup();
+  h.ctx.dwell.load('one', null, 27, false, false, 0);
+  h.ctx.dwell.seek(83); h.ready();
+  assert.equal(JSON.stringify(h.calls.slice(-1)), JSON.stringify([['cueVideoById', {videoId: 'one', startSeconds: 83}]]));
+  assert.ok(!h.calls.some(c => c[0] === 'seekTo' || c[0] === 'playVideo'));
+});
+check('autoplay without a seek plays from the built start with no extra seek', () => {
+  const h = setup();
+  h.ctx.dwell.load('one', null, 27, true, false, 0);
+  h.ready();
+  assert.deepEqual(h.calls.slice(-1), [['playVideo', undefined]]);
+  assert.ok(!h.calls.some(c => c[0] === 'seekTo'));
+});
+check('seek while iframe loads survives ready callback', () => {
+  const h = setup();
+  h.ctx.dwell.load('one', null, 27, true, false, 0);
+  h.ctx.dwell.seek(83); h.ready();
+  assert.deepEqual(h.calls.slice(-2), [['seekTo', 83], ['playVideo', undefined]]);
+});
+check('playlist seek before ready preserves item index', () => {
+  const h = setup();
+  h.ctx.dwell.load(null, 'playlist', 21, false, false, 4);
+  h.ctx.dwell.seek(57); h.ready();
+  assert.equal(h.calls[0][1].startSeconds, 57);
+  assert.equal(h.calls[0][1].index, 4);
 });
 
 console.log(`YouTube HTML asset: ${count} boundary regression checks passed.`);

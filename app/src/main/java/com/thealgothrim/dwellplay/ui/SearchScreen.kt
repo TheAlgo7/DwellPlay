@@ -36,6 +36,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.thealgothrim.dwellplay.AppGraph
+import com.thealgothrim.dwellplay.core.links.LinkKind
+import com.thealgothrim.dwellplay.core.links.Links
+import com.thealgothrim.dwellplay.sources.AddResult
 import com.thealgothrim.dwellplay.core.model.Video
 import com.thealgothrim.dwellplay.core.policy.ResumeRules
 import com.thealgothrim.dwellplay.core.search.LocalSearch
@@ -69,6 +72,9 @@ fun SearchScreen(actions: AppActions) {
 
   val local = remember(query, phone, saved) { if (query.isBlank()) emptyList() else LocalSearch.search(phone + saved + AppGraph.library.history.value, query) }
 
+  // A pasted YouTube or stream link is something to play, not words to search for.
+  val isLink = remember(query) { query.isNotBlank() && Links.classify(query) !is LinkKind.Unsupported }
+
   fun runSearch() {
     val q = query.trim()
     if (q.isEmpty()) return
@@ -76,7 +82,14 @@ fun SearchScreen(actions: AppActions) {
     keyboard?.hide()
     searching = true
     scope.launch {
-      results = library.search(q)
+      if (isLink) {
+        when (val added = library.addLink(q)) {
+          is AddResult.Added -> actions.open(added.video, listOf(added.video))
+          is AddResult.Rejected -> AppMessages.say(added.reason)
+        }
+      } else {
+        results = library.search(q)
+      }
       searching = false
     }
   }
@@ -116,13 +129,24 @@ fun SearchScreen(actions: AppActions) {
     )
     val r = results
     if (query.isBlank()) {
-      MessagePanel(Icons.Search, "Find anything", "Titles in your library as you type. Press search to ask YouTube and your Jellyfin servers too.", Modifier.fillMaxSize())
+      MessagePanel(Icons.Search, "Find anything", "Titles in your library as you type. Press search to ask YouTube and your Jellyfin servers too, or paste a link to play it.", Modifier.fillMaxSize())
       return@Column
     }
     LazyColumn(contentPadding = PaddingValues(bottom = dims.section * 2 + LocalChromeInsets.current.bottom), verticalArrangement = Arrangement.spacedBy(dims.section)) {
       item {
         Row(Modifier.gutters(), verticalAlignment = Alignment.CenterVertically) {
-          ActionButton(if (searching) "Searching" else "Search YouTube and servers", ::runSearch, icon = Icons.Search, primary = r == null, enabled = !searching)
+          ActionButton(
+              when {
+                isLink && searching -> "Adding"
+                isLink -> "Play this link"
+                searching -> "Searching"
+                else -> "Search YouTube and servers"
+              },
+              ::runSearch,
+              icon = if (isLink) Icons.Play else Icons.Search,
+              primary = r == null,
+              enabled = !searching,
+          )
           if (searching) {
             Spacer(Modifier.width(12.dp))
             Spinner()
