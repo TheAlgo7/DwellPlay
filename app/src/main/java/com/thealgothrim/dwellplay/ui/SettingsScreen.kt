@@ -171,7 +171,7 @@ private fun LazyListScope.lookTab() {
     // Two pictures side by side, each a small DwellPlay in that theme. One tap picks. A car panel is
     // short, so there they stay small enough to leave their names above the mini player.
     val maxRow = if (LocalScreen.current.isCar) 500.dp else 720.dp
-    Row(Modifier.fillMaxWidth().widthIn(max = maxRow), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+    Row(Modifier.widthIn(max = maxRow).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
       for (t in AppTheme.entries) {
         ThemeTile(t, selected = ThemeState.theme == t, onPick = { Themes.choose(AppGraph.settings, t) }, modifier = Modifier.weight(1f))
       }
