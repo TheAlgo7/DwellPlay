@@ -12,13 +12,16 @@ let count = 0;
 function setup(apiAvailable = true) {
   const players = [], calls = [], progress = [], states = [];
   let tick;
+  // Just enough of a page to see which player elements are still on it.
+  const stage = {children: [], appendChild(el) {this.children.push(el);}, set textContent(_) {this.children = [];}};
   const ctx = {
-    document: {getElementById: () => ({}), createElement: () => ({}), body: {appendChild() {}}},
+    document: {getElementById: id => id === 'stage' ? stage : stage.children.find(el => el.id === id) ?? null, createElement: () => ({})},
     setInterval(fn) {tick = fn; return 1;}, clearInterval() {tick = null;},
     DwellBridge: {onApiReady() {}, onReady() {}, onError() {}, onState(s) {states.push(s);}, onProgress(...args) {progress.push(args);}},
   };
   ctx.window = ctx;
   const YT = {Player: function(id, options) {
+    this.id = id;
     this.options = options;
     this.state = -1;
     this.time = 0;
@@ -37,7 +40,7 @@ function setup(apiAvailable = true) {
   vm.createContext(ctx);
   vm.runInContext(script, ctx);
   return {
-    ctx, players, calls, progress, states,
+    ctx, players, calls, progress, states, stage,
     api() {ctx.YT = YT; ctx.onYouTubeIframeAPIReady();},
     ready(i = players.length - 1) {const p = players[i]; p.options.events.onReady({target: p});},
     tick() {tick?.();},
@@ -168,6 +171,27 @@ check('playlist seek before ready preserves item index', () => {
   h.ctx.dwell.seek(57); h.ready();
   assert.equal(h.calls[0][1].startSeconds, 57);
   assert.equal(h.calls[0][1].index, 4);
+});
+// destroy() here does nothing, as YouTube's own does before a player is ready.
+check('a second video picked while the first loads leaves only the second on the page', () => {
+  const h = setup();
+  h.ctx.dwell.load('one', null, 0, true, false, 0);
+  h.ctx.dwell.load('two', null, 0, true, false, 0);
+  assert.deepEqual(h.stage.children.map(el => el.id), [h.players[1].id]);
+  assert.notEqual(h.players[0].id, h.players[1].id);
+  assert.equal(h.players[1].options.videoId, 'two');
+  h.ready(0); assert.ok(!h.calls.some(c => c[0] === 'playVideo'));
+  h.ready(1); assert.equal(h.calls.at(-1)[0], 'playVideo');
+  h.ctx.dwell.pause(); assert.equal(h.calls.at(-1)[0], 'pauseVideo');
+});
+check('stop while loading takes the player off the page', () => {
+  const h = setup();
+  h.ctx.dwell.load('one', null, 0, true, false, 0);
+  h.ctx.dwell.stop();
+  assert.equal(h.stage.children.length, 0);
+  h.ctx.dwell.load('two', null, 0, true, false, 0); h.ready();
+  assert.equal(h.stage.children.length, 1);
+  assert.equal(h.calls.at(-1)[0], 'playVideo');
 });
 
 console.log(`YouTube HTML asset: ${count} boundary regression checks passed.`);

@@ -1,13 +1,17 @@
 package com.thealgothrim.dwellplay.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.thealgothrim.dwellplay.core.films.FilmChoice
 import coil3.compose.AsyncImage
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -78,8 +82,23 @@ fun DialogHost(dialog: AppDialog, onDismiss: () -> Unit, actions: AppActions) {
         AppDialog.AddStream -> AddLink(youtube = false, onDismiss)
         is AppDialog.Jellyfin -> JellyfinSignIn(dialog.address, onDismiss)
         is AppDialog.Manage -> Manage(dialog.video, onDismiss, actions)
+        is AppDialog.Confirm -> Confirm(dialog, onDismiss)
       }
     }
+  }
+}
+
+@Composable
+private fun Confirm(d: AppDialog.Confirm, onDismiss: () -> Unit) {
+  val type = LocalType.current
+  Text(d.title, style = type.heading, modifier = Modifier.semantics { heading() })
+  Text(d.body, style = type.body.copy(color = Palette.Text2))
+  ButtonRow {
+    ActionButton("Cancel", onDismiss)
+    ActionButton(d.action, {
+      onDismiss()
+      d.onConfirm()
+    }, primary = true)
   }
 }
 
@@ -114,7 +133,7 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
     }
   }
 
-  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading)
+  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading, modifier = Modifier.semantics { heading() })
   Text(
       if (youtube) "Paste a youtube.com or youtu.be link. Next time, share it from the YouTube app instead: tap Share, then DwellPlay."
       else "An HLS (.m3u8), DASH (.mpd) or video file link that you own or have rights to.",
@@ -130,7 +149,7 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
       onImeAction = if (youtube) add else null,
   )
   if (!youtube) DwellField(name, "Name (optional)", { name = it }, imeAction = ImeAction.Go, onImeAction = add)
-  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
+  error?.let { Text(it, style = type.body.copy(color = Palette.Error), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
   ButtonRow {
     // Replaces what is in the box rather than adding to it, and keeps just the link from shared text.
     ActionButton("Paste", { (clipboardLink(context) ?: clipboardText(context))?.let { url = it; error = null } })
@@ -150,22 +169,23 @@ private fun JellyfinSignIn(address: String?, onDismiss: () -> Unit) {
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
 
-  Text("Connect a Jellyfin server", style = type.heading)
+  Text("Connect a Jellyfin server", style = type.heading, modifier = Modifier.semantics { heading() })
   Text("The address you open Jellyfin with, like 192.168.1.20:8096 or jellyfin.example.com. The sign-in is stored encrypted on ${com.thealgothrim.dwellplay.car.Device.here}.", style = type.meta)
   DwellField(server, "Server address", { server = it; error = null }, keyboardType = KeyboardType.Uri)
   DwellField(user, "User name", { user = it; error = null })
   DwellField(password, "Password", { password = it; error = null }, password = true)
-  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
+  error?.let { Text(it, style = type.body.copy(color = Palette.Error), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
   Text(
       "Try Jellyfin's public demo server",
       style = type.body.copy(color = Palette.Text),
       modifier =
-          Modifier.clickable(role = Role.Button) {
+          Modifier.focusRing(RoundedCornerShape(dims.corner)).clickable(role = Role.Button) {
                 server = "https://demo.jellyfin.org/stable"
                 user = "demo"
                 password = ""
               }
-              .padding(vertical = 12.dp),
+              .heightIn(min = dims.touch)
+              .wrapContentHeight(),
   )
   ButtonRow {
     ActionButton("Cancel", onDismiss)
@@ -250,20 +270,20 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
     kotlinx.coroutines.delay(350)
     results = runCatching { AppGraph.filmCatalog.search(query) }.getOrDefault(emptyList())
   }
-  Text("Which film is this?", style = type.heading)
+  Text("Which film is this?", style = type.heading, modifier = Modifier.semantics { heading() })
   Text(video.title, style = type.meta, maxLines = 2)
   DwellField(query, "Search films", { query = it })
   Row(
-      Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { clip = !clip }.padding(vertical = 6.dp),
+      Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner)).toggleable(value = clip, role = Role.Switch) { clip = it },
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(if (clip) Icons.Check else Icons.Add, null, tint = if (clip) Palette.Accent else Palette.Text2, modifier = Modifier.size(dims.icon))
-    Spacer(Modifier.padding(start = 8.dp))
-    Text("Part of this film (keep the video's own name)", style = type.body)
+    Text("Part of this film (keep the video's own name)", style = type.body, modifier = Modifier.weight(1f))
+    Spacer(Modifier.padding(start = dims.gap))
+    StatePill(clip)
   }
   results.forEach { f ->
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button) {
+        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.corner)).clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button) {
           busy = true
           scope.launch {
             val art = runCatching { AppGraph.filmCatalog.artFor(f, clip) }.getOrNull()

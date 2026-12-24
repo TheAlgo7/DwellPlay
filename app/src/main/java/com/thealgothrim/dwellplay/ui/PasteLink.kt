@@ -148,6 +148,7 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
       modifier
           .fillMaxWidth()
           .heightIn(min = dims.touch + 8.dp)
+          .focusRing(CircleShape)
           .clip(CircleShape)
           .background(Palette.Surface)
           .border(1.dp, Palette.Hairline, CircleShape)

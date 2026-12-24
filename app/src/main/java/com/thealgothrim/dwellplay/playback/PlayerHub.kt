@@ -25,7 +25,6 @@ import com.thealgothrim.dwellplay.core.model.ServerPlayback
 import com.thealgothrim.dwellplay.core.model.SourceType
 import com.thealgothrim.dwellplay.core.model.Video
 import com.thealgothrim.dwellplay.core.net.HttpException
-import com.thealgothrim.dwellplay.core.policy.HiddenPlayback
 import com.thealgothrim.dwellplay.core.policy.HideReason
 import com.thealgothrim.dwellplay.core.policy.ResumeRules
 import com.thealgothrim.dwellplay.core.policy.SafetyMachine
@@ -79,6 +78,8 @@ class PlayerHub(
       val buffering: Boolean = false,
       val positionMs: Long = 0,
       val durationMs: Long = 0,
+      /** A broadcast with no end. A video whose length isn't known yet is not one. */
+      val live: Boolean = false,
       val videoAspect: Float? = null,
       val captionsAvailable: Boolean = false,
       /** Playable audio tracks of the current file (dual-audio films have two or more). */
@@ -241,7 +242,7 @@ class PlayerHub(
     val np = _now.value ?: return
     val d = np.descriptor as? PlaybackDescriptor.Native
     if (d == null || _loading.value) return
-    val resume = machinePlaying()
+    val resume = machine.playing
     if (c.currentMediaItem?.mediaId != np.video.id) {
       RequestHeaders.register(d.uri, d.headers)
       val item = MediaItems.of(np.video, d)
@@ -457,7 +458,7 @@ class PlayerHub(
   }
 
   fun togglePlay() {
-    val playing = machinePlaying()
+    val playing = machine.playing
     if (!playing) rewindIfEnded()
     apply(machine.on(if (playing) Event.UserPause else Event.UserPlay))
   }
@@ -501,7 +502,7 @@ class PlayerHub(
   fun leftPlayerScreen() {
     val np = _now.value ?: return
     if (np.descriptor !is PlaybackDescriptor.YouTube) return
-    if (machinePlaying()) apply(machine.on(Event.UserPause))
+    if (machine.playing) apply(machine.on(Event.UserPause))
     savePosition()
     youtubeHandle?.stop()
     _youtube.value = null
@@ -690,7 +691,7 @@ class PlayerHub(
           // Paused or played from outside (a call, the notification, the car's controls): keep the
           // rules in step. Playing while the picture is hidden goes through them again, so
           // something that may not play gets paused straight back.
-          if (playWhenReady != machinePlaying()) apply(machine.on(if (playWhenReady) Event.UserPlay else Event.UserPause))
+          if (playWhenReady != machine.playing) apply(machine.follow(playWhenReady))
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -732,14 +733,6 @@ class PlayerHub(
         }
       }
 
-  private fun machinePlaying(): Boolean =
-      when (val s = machine.state) {
-        is SafetyMachine.State.Watching -> s.playing
-        is SafetyMachine.State.Hidden -> s.playback == HiddenPlayback.AUDIO_ONLY
-        is SafetyMachine.State.ResumePrompt -> s.audioPlaying
-        SafetyMachine.State.Idle -> false
-      }
-
   private fun onEnded() {
     val np = _now.value ?: return
     val duration = _ui.value.durationMs.takeIf { it > 0 }
@@ -771,7 +764,7 @@ class PlayerHub(
     if (machine.state !is SafetyMachine.State.Watching || _now.value?.descriptor !is PlaybackDescriptor.YouTube) return null
     return current.copy(
         startSeconds = (ytPositionMs.coerceAtLeast(0) / 1000).toInt(),
-        autoplay = machinePlaying(),
+        autoplay = machine.playing,
         captions = settings.current.captions,
         playlistIndex = ytPlaylistIndex,
     )
@@ -787,17 +780,19 @@ class PlayerHub(
         // A playlist moves on by itself; only its last video ends the session.
         if (d?.playlistId == null) onEnded()
       }
-      1 -> if (!machinePlaying()) apply(machine.on(Event.UserPlay))
-      2 -> if (machinePlaying()) apply(machine.on(Event.UserPause))
+      1 -> if (!machine.playing) apply(machine.follow(true))
+      2 -> if (machine.playing) apply(machine.follow(false))
     }
   }
 
-  fun onYouTubeProgress(currentSeconds: Double, durationSeconds: Double, playlistIndex: Int = 0) {
+  fun onYouTubeProgress(currentSeconds: Double, durationSeconds: Double, videoId: String, playlistIndex: Int = 0) {
     val descriptor = _now.value?.descriptor as? PlaybackDescriptor.YouTube ?: return
+    // The last report of the video before this one must not become this one's place.
+    if (descriptor.playlistId == null && videoId.isNotEmpty() && videoId != descriptor.youtubeVideoId) return
     ytPositionMs = (currentSeconds * 1000).toLong()
     if (durationSeconds > 0) ytDurationMs = (durationSeconds * 1000).toLong()
     ytPlaylistIndex = if (descriptor.playlistId != null) playlistIndex.coerceAtLeast(0) else 0
-    _ui.update { it.copy(positionMs = ytPositionMs, durationMs = ytDurationMs) }
+    _ui.update { it.copy(positionMs = ytPositionMs, durationMs = ytDurationMs, live = durationSeconds <= 0) }
   }
 
   fun onYouTubeError(code: Int) {
@@ -813,7 +808,7 @@ class PlayerHub(
     if (np.descriptor is PlaybackDescriptor.Native) {
       _controller.value?.let { c ->
         val dur = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-        _ui.update { it.copy(positionMs = c.currentPosition.coerceAtLeast(0), durationMs = dur ?: it.durationMs) }
+        _ui.update { it.copy(positionMs = c.currentPosition.coerceAtLeast(0), durationMs = dur ?: it.durationMs, live = c.isCurrentMediaItemLive) }
       }
     }
     if (!_ui.value.playing) return
@@ -896,11 +891,11 @@ class PlayerHub(
     val network = e.errorCode in 2000..2999
     return when {
       format && d?.canAskServerToConvert == true ->
-          Problem("This car can't play this format", "Your server can convert it as it plays. ${e.errorCodeName}", canConvert = true)
-      format -> Problem("This format can't play here", e.errorCodeName)
+          Problem("This car can't play this format", "Your server can convert it as it plays.", canConvert = true)
+      format -> Problem("This format can't play here", "This device can't decode it. Another version of the video may work.")
       e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> Problem("The live stream moved on", "Try again to jump back to live.")
-      network -> Problem("The video stopped loading", "Check the connection or the link. ${e.errorCodeName}")
-      else -> Problem("Can't play this video", e.errorCodeName)
+      network -> Problem("The video stopped loading", "Check the connection or the link.")
+      else -> Problem("Can't play this video", "The file may be damaged. Try again, or pick another one.")
     }
   }
 

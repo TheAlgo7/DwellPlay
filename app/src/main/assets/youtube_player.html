@@ -12,11 +12,11 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-  #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #stage > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 </style>
 </head>
 <body>
-<div id="player"></div>
+<div id="stage"></div>
 <script>
   var ORIGIN = "__ORIGIN__";
   var player = null;
@@ -25,6 +25,7 @@
   var loadingRequest = null;
   var ticker = null;
   var muted = false;
+  var made = 0;
 
   function bridge() { return window.DwellBridge; }
 
@@ -44,12 +45,30 @@
     return v;
   }
 
+  // Takes the current player off the page. YouTube's destroy() does nothing to a player that has not
+  // reported ready yet: its iframe stayed, went on to play the old video, and the next player attached
+  // itself to that iframe and never answered. So the iframe goes with it.
+  function clear() {
+    var old = player;
+    player = null; ready = false; loadingRequest = null;
+    if (ticker) { clearInterval(ticker); ticker = null; }
+    if (old) {
+      try { old.stopVideo(); } catch (e) {}
+      try { old.destroy(); } catch (e) {}
+    }
+    document.getElementById("stage").textContent = "";
+  }
+
   function create(req) {
-    ready = false;
+    clear();
     loadingRequest = req;
+    // A new id each time, so YouTube never hands back the player that used the last one.
+    var slot = document.createElement("div");
+    slot.id = "player" + (++made);
+    document.getElementById("stage").appendChild(slot);
     // The start the iframe is built with; a seek before it is ready moves req.start past it.
     var builtStart = req.start | 0;
-    player = new YT.Player("player", {
+    player = new YT.Player(slot.id, {
       width: "100%", height: "100%",
       host: "https://www.youtube.com",
       videoId: req.videoId || undefined,
@@ -115,7 +134,6 @@
           autoplay ? player.loadVideoById(one) : player.cueVideoById(one);
         }
       } else {
-        if (player) { try { player.destroy(); } catch (e) {} }
         create(req);
       }
     },
@@ -139,13 +157,7 @@
     },
     stop: function () {
       pending = null;
-      loadingRequest = null;
-      if (ticker) { clearInterval(ticker); ticker = null; }
-      if (player) { try { player.stopVideo(); player.destroy(); } catch (e) {} }
-      player = null; ready = false;
-      document.getElementById("player") || (function () {
-        var d = document.createElement("div"); d.id = "player"; document.body.appendChild(d);
-      })();
+      clear();
     },
     next: function () { player && ready && player.nextVideo(); },
     previous: function () { player && ready && player.previousVideo(); },

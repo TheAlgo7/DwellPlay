@@ -1,24 +1,23 @@
 package com.thealgothrim.dwellplay.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,8 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,18 +72,18 @@ fun TracksDialog(onDismiss: () -> Unit) {
                 else -> "Subtitles"
               },
               style = type.heading,
-              modifier = Modifier.weight(1f),
+              modifier = Modifier.weight(1f).semantics { heading() },
           )
           ActionButton("Done", onDismiss, primary = true)
         }
         if (sideBySide) {
           Row(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text("Audio", style = type.meta, modifier = Modifier.padding(start = dims.gap / 2, bottom = 2.dp))
+              Text("Audio", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2, bottom = 2.dp))
               ui.audioTracks.forEach { t -> Choice(t.label, t.selected) { hub.selectAudio(t.key) } }
             }
             Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text("Subtitles", style = type.meta, modifier = Modifier.padding(start = dims.gap / 2, bottom = 2.dp))
+              Text("Subtitles", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2, bottom = 2.dp))
               subtitleChoices.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                   pair.forEach { (label, on, pick) -> Box(Modifier.weight(1f)) { Choice(label, on, pick) } }
@@ -95,12 +95,12 @@ fun TracksDialog(onDismiss: () -> Unit) {
         } else {
           Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (ui.audioTracks.isNotEmpty()) {
-              Text("Audio", style = type.meta, modifier = Modifier.padding(start = dims.gap / 2))
+              Text("Audio", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2))
               ui.audioTracks.forEach { t -> Choice(t.label, t.selected) { hub.selectAudio(t.key) } }
             }
             if (ui.audioTracks.isNotEmpty() && ui.textTracks.isNotEmpty()) Spacer(Modifier.height(dims.gap / 2))
             if (ui.textTracks.isNotEmpty()) {
-              Text("Subtitles", style = type.meta, modifier = Modifier.padding(start = dims.gap / 2))
+              Text("Subtitles", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2))
               subtitleChoices.forEach { (label, on, pick) -> Choice(label, on, pick) }
             }
           }
@@ -116,16 +116,13 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
   val type = LocalType.current
   Row(
       Modifier.fillMaxWidth().heightIn(min = dims.touch)
+          .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
-          .clickable(role = Role.RadioButton, onClick = onClick)
-          .semantics { this.selected = selected }
+          .background(if (selected) Palette.Accent else Color.Transparent)
+          .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
           .padding(horizontal = dims.gap / 2),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(dims.icon), contentAlignment = Alignment.Center) {
-      if (selected) Icon(Icons.Check, null, tint = Palette.Accent, modifier = Modifier.size(dims.icon))
-    }
-    Spacer(Modifier.width(dims.gap / 2))
-    Text(label, style = type.body.copy(color = if (selected) Palette.Text else Palette.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(label, style = type.body.copy(color = if (selected) Palette.OnAccent else Palette.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }

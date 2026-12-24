@@ -1,7 +1,7 @@
 package com.thealgothrim.dwellplay.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -116,9 +116,11 @@ private fun SourceRow(e: SourceEntry, selected: Boolean, onClick: () -> Unit) {
   Row(
       Modifier.fillMaxWidth()
           .defaultMinSize(minHeight = dims.touch)
+          .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
           .background(if (selected) Palette.AccentSoft else Palette.Canvas)
-          .clickable(role = Role.Tab, onClick = onClick)
+          .then(if (selected) Modifier.border(2.dp, Palette.Accent, RoundedCornerShape(dims.corner)) else Modifier)
+          .selectable(selected = selected, role = Role.Tab, onClick = onClick)
           .padding(horizontal = dims.gap / 2),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -136,16 +138,17 @@ private fun SourceChip(e: SourceEntry, selected: Boolean, onClick: () -> Unit) {
   val dims = LocalDims.current
   val type = LocalType.current
   Row(
-      Modifier.clip(RoundedCornerShape(dims.corner))
-          .background(if (selected) Palette.AccentSoft else Palette.Surface)
-          .clickable(role = Role.Tab, onClick = onClick)
+      Modifier.focusRing(RoundedCornerShape(dims.corner))
+          .clip(RoundedCornerShape(dims.corner))
+          .background(if (selected) Palette.Accent else Palette.Surface)
+          .selectable(selected = selected, role = Role.Tab, onClick = onClick)
           .defaultMinSize(minHeight = dims.touch)
           .padding(horizontal = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(e.type.icon(), null, tint = if (selected) Palette.Accent else Palette.Text2, modifier = Modifier.size(dims.iconSmall))
+    Icon(e.type.icon(), null, tint = if (selected) Palette.OnAccent else Palette.Text2, modifier = Modifier.size(dims.iconSmall))
     Spacer(Modifier.width(6.dp))
-    Text(e.name, style = type.button.copy(color = Palette.Text), maxLines = 1)
+    Text(e.name, style = type.button.copy(color = if (selected) Palette.OnAccent else Palette.Text), maxLines = 1)
   }
 }
 
@@ -235,14 +238,15 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
   val dims = LocalDims.current
   val type = LocalType.current
   Box(
-      Modifier.clip(RoundedCornerShape(dims.corner))
-          .background(if (selected) Palette.AccentSoft else Palette.Surface)
-          .clickable(role = Role.Tab, onClick = onClick)
+      Modifier.focusRing(RoundedCornerShape(dims.corner))
+          .clip(RoundedCornerShape(dims.corner))
+          .background(if (selected) Palette.Accent else Palette.Surface)
+          .selectable(selected = selected, role = Role.Tab, onClick = onClick)
           .defaultMinSize(minHeight = dims.touch)
           .padding(horizontal = 14.dp),
       contentAlignment = Alignment.Center,
   ) {
-    Text(label, style = type.button.copy(color = Palette.Text), maxLines = 1)
+    Text(label, style = type.button.copy(color = if (selected) Palette.OnAccent else Palette.Text), maxLines = 1)
   }
 }
 
@@ -260,6 +264,11 @@ fun VideoGrid(videos: List<Video>, open: (Video, List<Video>) -> Unit, onLongCli
       verticalArrangement = Arrangement.spacedBy(dims.gap),
   ) {
     if (header != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Row { header() } }
+    if (onLongClick != null) {
+      item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        Text("Press and hold a video to remove it or change its artwork.", style = LocalType.current.meta)
+      }
+    }
     items(videos, key = { it.id }) { v ->
       MediaCard(v, ResumeRules.fraction(data.progress[v.id]), onClick = { open(v, videos) }, width = null, onLongClick = onLongClick?.let { { it(v) } }, modifier = Modifier.fillMaxWidth())
     }
@@ -298,7 +307,7 @@ private fun ServerBrowser(entry: SourceEntry, nav: AppNav, actions: AppActions) 
     val list = items
     when {
       error != null ->
-          MessagePanel(Icons.Error, error!!, null, Modifier.fillMaxSize(), iconTint = Palette.Warning) {
+          MessagePanel(Icons.Error, error!!, null, Modifier.fillMaxSize(), iconTint = Palette.Warning, announce = true) {
             if (signIn) ActionButton("Sign in", { actions.dialog(AppDialog.Jellyfin(library.sources.value.firstOrNull { it.id == entry.id }?.server?.baseUrl)) }, primary = true)
             else ActionButton("Try again", { attempt++ }, icon = Icons.Refresh)
           }

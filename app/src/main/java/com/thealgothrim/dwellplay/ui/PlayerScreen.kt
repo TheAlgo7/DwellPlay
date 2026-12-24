@@ -1,17 +1,21 @@
 package com.thealgothrim.dwellplay.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import android.app.Activity
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,19 +26,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +54,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -56,24 +62,42 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,12 +110,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import com.thealgothrim.dwellplay.AppGraph
+import com.thealgothrim.dwellplay.BuildConfig
 import com.thealgothrim.dwellplay.core.model.MediaRef
 import com.thealgothrim.dwellplay.core.model.PlaybackDescriptor
 import com.thealgothrim.dwellplay.core.model.Video
 import com.thealgothrim.dwellplay.core.policy.SafetyMachine
 import com.thealgothrim.dwellplay.core.policy.Screen
 import com.thealgothrim.dwellplay.core.policy.formatClock
+import com.thealgothrim.dwellplay.core.youtube.CinemaZoom
 import com.thealgothrim.dwellplay.data.PictureFit
 import com.thealgothrim.dwellplay.playback.PlayerHub
 import com.thealgothrim.dwellplay.ui.theme.LocalDims
@@ -158,16 +184,23 @@ fun PlayerScreen(screen: Screen, wide: Boolean, onClose: () -> Unit, actions: Ap
     }
   }
   }
-  if (tracksOpen) TracksDialog(onDismiss = { tracksOpen = false })
+  // A pop-up is a window of its own, above the driving notice: it goes as soon as the picture does.
+  val watching = safety is SafetyMachine.State.Watching
+  LaunchedEffect(watching) { if (!watching) tracksOpen = false }
+  if (tracksOpen && watching) TracksDialog(onDismiss = { tracksOpen = false })
 }
 
 /** Opens the audio and subtitles picker of the player on this screen. */
 private val LocalOpenTracks = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** Hides the phone's status and navigation bars while full screen shows; a swipe brings them back for a moment. */
+/**
+ * Hides the bars around the app while full screen shows: the phone's status and navigation bars, and
+ * on Android Auto its strip with the back arrow and the app grid along the bottom edge. A swipe
+ * brings them back for a moment. A car running Android itself keeps its own (climate, for one).
+ */
 @Composable
 private fun ImmersiveBars() {
-  if (LocalScreen.current.isCar) return
+  if (LocalScreen.current == Screen.AUTOMOTIVE) return
   val view = LocalView.current
   DisposableEffect(view) {
     val window = (view.context as? Activity)?.window
@@ -194,27 +227,51 @@ private fun FullScreen(np: PlayerHub.NowPlaying, onClose: () -> Unit, actions: A
     // steps aside while the video plays and comes back on pause (YouTube's own controls pause).
     // The stage keeps its place in the layout throughout, so the player never reloads.
     val playingNow by playerField { it.playing }
+    val buffering by playerField { it.buffering }
     // A tap on the picture shows the column (YouTube still gets the tap and shows its own controls);
     // while the video plays it goes again after four seconds, and a tap with it showing hides it.
     var columnShown by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
-    LaunchedEffect(columnShown, playingNow, poke) {
-      if (columnShown && playingNow) {
-        delay(4_000)
+    // Off again for the next video: a normal 16:9 one would lose its top and bottom.
+    var zoomOn by rememberSaveable(np.video.id) { mutableStateOf(false) }
+    val timeout = rememberControlsTimeout()
+    LaunchedEffect(columnShown, playingNow, poke, timeout) {
+      if (columnShown && playingNow && timeout != null) {
+        delay(timeout)
         columnShown = false
       }
     }
-    val visible = columnShown || !playingNow
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-      val column = dims.touch + 16.dp
+    // A pause for loading is still watching: the column and the zoom stay as they are.
+    val visible = columnShown || !(playingNow || buffering)
+    // Brought back by a key, the column takes the focus, so the next press works its buttons.
+    val playButton = remember { FocusRequester() }
+    var byKey by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+      if (visible && byKey) {
+        withFrameNanos {}
+        runCatching { playButton.requestFocus() }
+      }
+      byKey = false
+    }
+    val keys = Modifier.revealOnKey(shown = visible, onReveal = { byKey = true; columnShown = true }, onUse = { poke++ })
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds().then(keys)) {
+      // Room for a camera cut-out only when it is on the column's own side; the buttons keep their size.
+      val cutout = with(LocalDensity.current) { WindowInsets.displayCutout.getRight(this, LocalLayoutDirection.current).toDp() }
+      val column = dims.touch + 16.dp + cutout
       val spare = maxWidth - maxHeight * 16f / 9f
       val fits = spare >= column
-      // In a black bar the column only fades, so the picture never moves; otherwise it gives its
-      // width back to the picture.
-      val columnWidth by animateDpAsState(if (fits || visible) column else 0.dp, tween(220), label = "ytColumn")
       val columnAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(220), label = "ytColumnAlpha")
+      // In a black bar the column only fades, so the picture never moves; otherwise it gives its
+      // width back to the picture, in one step: sliding it resized YouTube's page on every frame.
+      val columnHeld by remember { derivedStateOf { columnAlpha > 0.01f } }
+      val columnWidth = if (fits || visible || columnHeld) column else 0.dp
       // Centre the picture when both bars are wide enough; otherwise it stands left of the column.
-      val lead = if (spare >= column * 2) spare / 2 - column else 0.dp
+      val lead = (spare - column).coerceIn(0.dp, column)
+      // Zoom cuts a cinema film's black bars. It hides the edges of YouTube's player, so it lasts only
+      // while the video plays untouched: a tap or a pause brings the whole player and its controls back.
+      val zoomLimit = if (BuildConfig.YOUTUBE_ZOOM) CinemaZoom.limit(maxWidth.value, maxHeight.value) else 1f
+      val zoom by animateFloatAsState(if (zoomOn && !visible) 1f else 0f, tween(280), label = "ytZoom")
+    val timeoutNow by rememberUpdatedState(timeout)
     // Watches taps on their way down to the YouTube player without taking them.
     val watchTaps = Modifier.pointerInput(Unit) {
           awaitPointerEventScope {
@@ -229,7 +286,8 @@ private fun FullScreen(np: PlayerHub.NowPlaying, onClose: () -> Unit, actions: A
               } else if (!c.pressed && c.previousPressed) {
                 val quick = c.uptimeMillis - downAt < 300 && (c.position - downPos).getDistance() < viewConfiguration.touchSlop
                 if (quick) {
-                  columnShown = !columnShown
+                  // With a screen reader on, the buttons stay: there is no tap to bring them back.
+                  columnShown = !columnShown || timeoutNow == null
                   poke++
                 }
               }
@@ -238,26 +296,63 @@ private fun FullScreen(np: PlayerHub.NowPlaying, onClose: () -> Unit, actions: A
         }
     Row(Modifier.fillMaxSize()) {
       Spacer(Modifier.width(lead))
-      Stage(np, Modifier.weight(1f).fillMaxHeight().then(watchTaps), onClose, actions, overlay = false)
+      Stage(
+          np,
+          Modifier.weight(1f).fillMaxHeight()
+              .graphicsLayer {
+                val scale = 1f + (zoomLimit - 1f) * zoom
+                scaleX = scale
+                scaleY = scale
+                // From the middle of its own place to the middle of the screen.
+                translationX = (columnWidth - lead).toPx() / 2f * zoom
+              }
+              .then(watchTaps),
+          onClose,
+          actions,
+          overlay = false,
+          onPageKey = { poke++ },
+      )
       Column(
           // Starts below Android Auto's Exit button, which sits in this corner.
           // Only this bounded control column scrolls; the adjacent YouTube stage stays fixed.
           Modifier.width(columnWidth).fillMaxHeight().alpha(columnAlpha).background(if (fits) Color.Black else Palette.CanvasRaised)
-              // Using the column keeps it up for another four seconds.
-              .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); poke++ } } }
-              .windowInsetsPadding(WindowInsets.displayCutout)
-              .padding(top = 8.dp + LocalHostCorners.current.height, bottom = 8.dp)
+              // Using the column keeps it up for another four seconds; a tap where it was brings it back.
+              .pointerInput(Unit) {
+                awaitPointerEventScope {
+                  while (true) {
+                    val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()
+                    if (c != null && c.pressed && !c.previousPressed) columnShown = true
+                    poke++
+                  }
+                }
+              }
+              // Clear of Android Auto's strip where the car doesn't let it hide.
+              .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+              .padding(top = 8.dp + LocalHostCorners.current.height, bottom = 8.dp, end = cutout)
               .verticalScroll(rememberScrollState()),
           horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          // Six 76dp buttons fit the height of a 720px panel at this spacing.
+          verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         // Faded out, the buttons are gone too, so nothing invisible can be pressed.
         if (columnAlpha > 0.01f) {
         IconAction(Icons.Back, "Close player", onClick = onClose)
-        IconAction(if (playing) Icons.Pause else Icons.Play, if (playing) "Pause" else "Play", onClick = hub::togglePlay, filled = true, enabled = transportEnabled)
+        IconAction(if (playing) Icons.Pause else Icons.Play, if (playing) "Pause" else "Play", onClick = hub::togglePlay, filled = true, enabled = transportEnabled, modifier = Modifier.focusRequester(playButton))
+        if (zoomLimit > 1f) {
+          IconAction(
+              Icons.Fit,
+              if (zoomOn) "Show the whole video" else "Zoom to cut the black bars",
+              onClick = {
+                zoomOn = !zoomOn
+                if (zoomOn) columnShown = false
+              },
+              tint = Palette.Text2,
+              on = zoomOn,
+          )
+        }
         IconAction(Icons.Next, "Next video", onClick = hub::next, enabled = transportEnabled && (np.hasNext || (np.descriptor as? PlaybackDescriptor.YouTube)?.playlistId != null))
         val muted by hub.muted.collectAsState()
-        IconAction(if (muted) Icons.Muted else Icons.Sound, if (muted) "Unmute" else "Mute", onClick = { hub.setMuted(!muted) }, tint = if (muted) Palette.Accent else Palette.Text2)
+        IconAction(if (muted) Icons.Muted else Icons.Sound, if (muted) "Unmute" else "Mute", onClick = { hub.setMuted(!muted) }, tint = Palette.Text2, on = muted)
         if (onExit != null) IconAction(Icons.TheaterExit, "Leave full screen", onClick = onExit)
         }
       }
@@ -371,8 +466,8 @@ private fun RemotePlayer(np: PlayerHub.NowPlaying, onClose: () -> Unit) {
 private fun Rail(np: PlayerHub.NowPlaying, modifier: Modifier, onClose: () -> Unit, onTheater: () -> Unit) {
   val dims = LocalDims.current
   val railEnd = 16.dp
-  MediaAtmosphere(np.video, modifier.padding(start = 8.dp, end = railEnd, top = 16.dp, bottom = 16.dp).chrome(28.dp)) {
-    Column(Modifier.fillMaxSize().padding(horizontal = dims.gap / 2, vertical = 8.dp)) {
+  MediaAtmosphere(np.video, modifier.padding(start = 8.dp, end = railEnd, top = 8.dp, bottom = 8.dp).chrome(28.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = dims.gap / 2, vertical = 4.dp)) {
       // Only Back up top: Android Auto's Exit button covers the display's top-right corner for a
       // few seconds, and squeezing the options beside it wrapped them onto a second line. The
       // options get their own row under the transport instead.
@@ -422,20 +517,25 @@ private fun Progress(modifier: Modifier = Modifier, inline: Boolean = false) {
   val duration = ui.durationMs
   val elapsed = formatClock(((dragging ?: -1f).takeIf { it >= 0 }?.let { (it * duration).toLong() }) ?: ui.positionMs)
   Column(modifier.fillMaxWidth()) {
-    if (duration > 0) {
-      val fraction = dragging ?: (ui.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    // Until the length is known the bar waits, switched off, so nothing jumps when it arrives.
+    if (duration > 0 || !ui.live) {
+      val total = if (duration > 0) formatClock(duration) else "-:--"
+      val fraction = if (duration > 0) dragging ?: (ui.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
       val interaction = remember { MutableInteractionSource() }
       // The brand board's seek bar: a thin crimson line and a white thumb, with a full-height target.
       val seekBar: @Composable (Modifier) -> Unit = { m ->
         Slider(
             value = fraction,
-            enabled = seekEnabled,
+            enabled = seekEnabled && duration > 0,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
               dragging?.let { hub.seekTo((it * duration).toLong()) }
               dragging = null
             },
-            modifier = m.height(dims.touch).semantics { contentDescription = "Position" },
+            modifier = m.height(dims.touch).semantics {
+                  contentDescription = "Position"
+                  if (duration > 0) stateDescription = "$elapsed of $total"
+                },
             interactionSource = interaction,
             thumb = { SeekThumb(interaction, seekEnabled) },
             track = { state -> SeekTrack(state.value, seekEnabled) },
@@ -448,18 +548,18 @@ private fun Progress(modifier: Modifier = Modifier, inline: Boolean = false) {
           Spacer(Modifier.width(12.dp))
           seekBar(Modifier.weight(1f))
           Spacer(Modifier.width(12.dp))
-          Text(formatClock(duration), style = type.meta, maxLines = 1)
+          Text(total, style = type.meta, maxLines = 1)
         }
       } else {
         seekBar(Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth()) {
           Text(elapsed, style = type.meta)
           Spacer(Modifier.weight(1f))
-          Text(formatClock(duration), style = type.meta)
+          Text(total, style = type.meta)
         }
       }
     } else {
-      Text(if (ui.playing) "Live" else "", style = type.meta, modifier = Modifier.padding(vertical = 8.dp))
+      Text("Live", style = type.meta, modifier = Modifier.padding(vertical = 8.dp))
     }
   }
 }
@@ -469,7 +569,8 @@ private fun SeekThumb(interaction: MutableInteractionSource, enabled: Boolean) {
   val base = if (LocalScreen.current.isCar) 22.dp else 14.dp
   val pressed by interaction.collectIsPressedAsState()
   val dragged by interaction.collectIsDraggedAsState()
-  val size by animateDpAsState(if (pressed || dragged) base * 1.4f else base, tween(150), label = "thumb")
+  val focused by interaction.collectIsFocusedAsState()
+  val size by animateDpAsState(if (pressed || dragged || focused) base * 1.4f else base, tween(150), label = "thumb")
   // A fixed slot, so the track does not shift while the thumb grows under a finger.
   Box(Modifier.size(base * 1.4f), contentAlignment = Alignment.Center) {
     Box(
@@ -477,6 +578,7 @@ private fun SeekThumb(interaction: MutableInteractionSource, enabled: Boolean) {
             .dropShadow(CircleShape, Shadow(radius = 6.dp, color = Color.Black.copy(alpha = 0.5f)))
             .clip(CircleShape)
             .background(if (enabled) Palette.Text else Palette.Text3)
+            .then(if (focused) Modifier.border(3.dp, Palette.Accent, CircleShape) else Modifier)
     )
   }
 }
@@ -542,15 +644,18 @@ private fun SeekButton(back: Boolean, enabled: Boolean = true) {
   val dims = LocalDims.current
   val prefs by AppGraph.settings.prefs.collectAsState()
   val by = prefs.skipSeconds
+  // Part of the drawing, not text to read: it keeps to the arrow around it at any text size.
+  val number = with(LocalDensity.current) { (dims.iconLarge * 0.26f).toSp() }
   Box(
       Modifier.size(dims.touch)
+          .focusRing(CircleShape)
           .clip(RoundedCornerShape(dims.touch / 2))
           .clickable(enabled = enabled, role = Role.Button) { hub.seekBy((if (back) -by else by) * 1_000L) }
           .semantics { contentDescription = if (back) "Skip back $by seconds" else "Skip forward $by seconds" },
       contentAlignment = Alignment.Center,
   ) {
     Icon(if (back) Icons.Replay else Icons.Forward, null, tint = Palette.Text, modifier = Modifier.size(dims.iconLarge))
-    Text("$by", style = LocalType.current.small.copy(fontSize = (dims.iconLarge.value * 0.26f).sp, fontWeight = FontWeight.Bold, color = Palette.Text), modifier = Modifier.padding(top = dims.iconLarge * 0.16f))
+    Text("$by", style = LocalType.current.small.copy(fontSize = number, fontWeight = FontWeight.Bold, color = Palette.Text), modifier = Modifier.padding(top = dims.iconLarge * 0.16f))
   }
 }
 
@@ -563,9 +668,9 @@ private fun SecondaryButtons(np: PlayerHub.NowPlaying, onTheater: (() -> Unit)?)
   val audioChoices by playerField { it.audioTracks.size }
   val openTracks = LocalOpenTracks.current
   val muted by hub.muted.collectAsState()
-  IconAction(if (muted) Icons.Muted else Icons.Sound, if (muted) "Unmute" else "Mute", onClick = { hub.setMuted(!muted) }, tint = if (muted) Palette.Accent else Palette.Text2)
+  IconAction(if (muted) Icons.Muted else Icons.Sound, if (muted) "Unmute" else "Mute", onClick = { hub.setMuted(!muted) }, tint = Palette.Text2, on = muted)
   if (np.isYouTube) {
-    IconAction(Icons.Captions, if (prefs.captions) "Turn captions off" else "Turn captions on", onClick = { hub.setCaptions(!prefs.captions) }, tint = if (prefs.captions) Palette.Accent else Palette.Text2)
+    IconAction(Icons.Captions, if (prefs.captions) "Turn captions off" else "Turn captions on", onClick = { hub.setCaptions(!prefs.captions) }, tint = Palette.Text2, on = prefs.captions)
   } else {
     // Dual-audio films and files with subtitles: one button opens the picker for both, so the car's
     // narrow control panel keeps its header on one line.
@@ -574,7 +679,8 @@ private fun SecondaryButtons(np: PlayerHub.NowPlaying, onTheater: (() -> Unit)?)
           if (audioChoices > 1) Icons.Language else Icons.Captions,
           "Audio and subtitles",
           onClick = openTracks,
-          tint = if (prefs.captions && captionsAvailable) Palette.Accent else Palette.Text2,
+          tint = Palette.Text2,
+          on = prefs.captions && captionsAvailable,
       )
     }
   }
@@ -583,7 +689,8 @@ private fun SecondaryButtons(np: PlayerHub.NowPlaying, onTheater: (() -> Unit)?)
         Icons.Fit,
         if (prefs.fit == PictureFit.FIT) "Fill the screen" else "Fit the whole picture",
         onClick = { AppGraph.settings.update { it.copy(fit = if (it.fit == PictureFit.FIT) PictureFit.FILL else PictureFit.FIT) } },
-        tint = if (prefs.fit == PictureFit.FILL) Palette.Accent else Palette.Text2,
+        tint = Palette.Text2,
+        on = prefs.fit == PictureFit.FILL,
     )
   }
   if (onTheater != null) IconAction(Icons.Theater, "Full screen", onClick = onTheater, tint = Palette.Text2)
@@ -600,7 +707,7 @@ private fun ExpandableQueue(np: PlayerHub.NowPlaying, modifier: Modifier = Modif
   Column(modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hairline))
     Row(
-        Modifier.fillMaxWidth().heightIn(min = dims.touch)
+        Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner))
             .clickable(role = Role.Button) { expanded = !expanded }
             .semantics { contentDescription = if (expanded) "Hide queue" else "Show queue, ${upcoming.size} videos up next" }
             .padding(dims.gap / 2),
@@ -643,7 +750,7 @@ private fun UpNextList(np: PlayerHub.NowPlaying, modifier: Modifier = Modifier) 
   val upcoming = np.queue.drop(np.index + 1)
   val playlist = (np.descriptor as? PlaybackDescriptor.YouTube)?.playlistId != null
   Column(modifier.fillMaxWidth()) {
-    Text("Up next", style = type.title, modifier = Modifier.padding(horizontal = dims.gap / 2, vertical = 4.dp))
+    Text("Up next", style = type.title, modifier = Modifier.semantics { heading() }.padding(horizontal = dims.gap / 2, vertical = 4.dp))
     if (upcoming.isEmpty()) {
       Text(
           if (playlist) "YouTube continues with the next video in this playlist." else "Nothing queued. Pick another video from your library to keep watching.",
@@ -662,6 +769,7 @@ private fun QueueRow(v: Video, np: PlayerHub.NowPlaying) {
   val type = LocalType.current
   Row(
       Modifier.fillMaxWidth().heightIn(min = dims.touch)
+          .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
           .clickable(role = Role.Button) { hub.play(v, np.queue) }
           .padding(dims.gap / 2),
@@ -686,6 +794,8 @@ private fun Stage(
     actions: AppActions,
     overlay: Boolean,
     onExitTheater: (() -> Unit)? = null,
+    /** A key pressed inside YouTube's page, which the app's own key handling doesn't see. */
+    onPageKey: () -> Unit = {},
 ) {
   val hub = AppGraph.hub
   val safety by hub.safety.collectAsState()
@@ -701,9 +811,10 @@ private fun Stage(
   val skip = remember { SkipFeedback() }
   val overlayNow by rememberUpdatedState(overlay)
   // Any touch on the controls restarts the four seconds before they fade.
-  LaunchedEffect(controlsShown, playing, poke) {
-    if (controlsShown && playing) {
-      delay(4_000)
+  val timeout = rememberControlsTimeout()
+  LaunchedEffect(controlsShown, playing, poke, timeout) {
+    if (controlsShown && playing && timeout != null) {
+      delay(timeout)
       controlsShown = false
     }
   }
@@ -719,7 +830,7 @@ private fun Stage(
       np.isYouTube -> {
         val request = youtube
         if (request != null) {
-          YouTubeEmbed(request, hub, Modifier.fillMaxSize())
+          YouTubeEmbed(request, hub, Modifier.fillMaxSize(), onKey = onPageKey)
         } else {
           Poster(np) { IconAction(Icons.Play, "Play", onClick = hub::togglePlay, size = LocalDims.current.play, iconSize = LocalDims.current.iconLarge, filled = true) }
         }
@@ -727,8 +838,18 @@ private fun Stage(
       else -> {
         // One layer takes the taps for the picture and for the controls over it, so a tap anywhere
         // that isn't a button hides the controls again (the old controls layer swallowed those taps).
+        val reach =
+            if (!overlay) Modifier
+            else Modifier.revealOnKey(shown = controlsShown, onReveal = { controlsShown = true }, onUse = { poke++ })
+                .semantics {
+                  contentDescription = np.video.title
+                  onClick(if (controlsShown) "Hide controls" else "Show controls") {
+                    controlsShown = !controlsShown
+                    true
+                  }
+                }
         Box(
-            Modifier.fillMaxSize().videoTaps(
+            Modifier.fillMaxSize().then(reach).videoTaps(
                 onTap = { if (overlayNow) controlsShown = !controlsShown },
                 onSkip = { dir ->
                   val by = AppGraph.settings.current.skipSeconds
@@ -747,7 +868,8 @@ private fun Stage(
               player = controller,
               modifier = Modifier.fillMaxSize(),
               contentScale = if (prefs.fit == PictureFit.FIT) ContentScale.Fit else ContentScale.Crop,
-              shutter = { Poster(np) { if (buffering || !playing) Spinner() } },
+              // The spinner below says it is loading. A finished video has nothing to load.
+              shutter = { Poster(np) {} },
           )
           Subtitles(controller, raised = overlay && controlsShown, modifier = Modifier.fillMaxSize())
           if (buffering) Spinner()
@@ -785,8 +907,9 @@ private fun OverlayControls(np: PlayerHub.NowPlaying, onClose: () -> Unit, onExi
             }
           }
           .background(Brush.verticalGradient(0f to Color(0x8C000000), 0.22f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xA6000000)))
-          // The phone's camera cutout: the title and the bar keep clear of it in landscape.
-          .windowInsetsPadding(WindowInsets.displayCutout)
+          // The phone's camera cutout: the title and the bar keep clear of it in landscape. The same
+          // for Android Auto's strip along the bottom, where the car doesn't let it hide.
+          .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
   ) {
     Text(
         np.video.title,
@@ -856,6 +979,44 @@ private fun BarTransport(np: PlayerHub.NowPlaying) {
   SeekButton(back = false, enabled = live)
   IconAction(Icons.Next, "Next video", onClick = hub::next, enabled = live && (np.hasNext || playlist))
 }
+
+/**
+ * How long controls stay up while a video plays: four seconds, or longer when the phone's
+ * accessibility settings ask for more time to act. Null, for good, while a screen reader is on.
+ */
+@Composable
+private fun rememberControlsTimeout(): Long? {
+  val context = LocalContext.current
+  val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+  var reading by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+  DisposableEffect(manager) {
+    val listener = AccessibilityManager.TouchExplorationStateChangeListener { reading = it }
+    manager?.addTouchExplorationStateChangeListener(listener)
+    onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+  }
+  if (reading) return null
+  return LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(4_000, containsIcons = true, containsText = true, containsControls = true) ?: 4_000
+}
+
+/**
+ * Hidden controls for a keyboard, a remote or a car's rotary knob: with nothing on screen to move
+ * to, the first arrow, Tab or OK press brings them back. While they show, [onUse] keeps them up.
+ */
+@Composable
+private fun Modifier.revealOnKey(shown: Boolean, onReveal: () -> Unit, onUse: () -> Unit): Modifier {
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(shown) { if (!shown) runCatching { focus.requestFocus() } }
+  return onPreviewKeyEvent { e ->
+        if (e.key !in RevealKeys) return@onPreviewKeyEvent false
+        if (shown) onUse() else if (e.type == KeyEventType.KeyDown) onReveal()
+        !shown
+      }
+      .focusRequester(focus)
+      .focusable()
+}
+
+private val RevealKeys =
+    setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Tab)
 
 /** One field of the player state. Positions tick twice a second; only the seek bar needs them. */
 @Composable
@@ -935,7 +1096,7 @@ private fun ProblemPanel(p: PlayerHub.Problem, np: PlayerHub.NowPlaying, onClose
   val hub = AppGraph.hub
   val context = LocalContext.current
   val sources by AppGraph.library.sources.collectAsState()
-  MessagePanel(Icons.Error, p.title, p.detail, iconTint = Palette.Warning) {
+  MessagePanel(Icons.Error, p.title, p.detail, iconTint = Palette.Warning, announce = true) {
     if (p.canConvert) ActionButton("Ask the server to convert it", hub::askServerToConvert, primary = true)
     if (p.canRetry) ActionButton("Try again", hub::retry, icon = Icons.Refresh, primary = !p.canConvert)
     if (p.openInYouTube) {

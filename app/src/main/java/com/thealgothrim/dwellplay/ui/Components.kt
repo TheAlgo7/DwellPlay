@@ -7,45 +7,62 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -128,8 +145,9 @@ fun MediaCard(
   Column(
       modifier
           .then(if (width != null) Modifier.width(width) else Modifier)
+          .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
-          .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
+          .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Remove, change artwork and more", role = Role.Button)
           .semantics { contentDescription = "${video.title}, ${video.type.label()}" }
   ) {
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
@@ -163,7 +181,7 @@ fun MediaCard(
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
   val type = LocalType.current
   Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(title, style = type.heading, modifier = Modifier.weight(1f))
+    Text(title, style = type.heading, modifier = Modifier.weight(1f).semantics { heading() })
     action?.invoke()
   }
 }
@@ -212,6 +230,7 @@ fun ActionButton(
   Row(
       modifier
           .defaultMinSize(minHeight = dims.touch)
+          .focusRing(RoundedCornerShape(dims.touch / 2))
           .clip(RoundedCornerShape(dims.touch / 2))
           .background(if (enabled) bg else Palette.Surface)
           .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -239,10 +258,13 @@ fun IconAction(
     tint: Color = Palette.Text,
     filled: Boolean = false,
     enabled: Boolean = true,
+    /** For options that switch on and off: on is an accent disc, a shape and not only a colour. */
+    on: Boolean = false,
 ) {
   Box(
       modifier
           .size(size)
+          .focusRing(CircleShape)
           .clip(CircleShape)
           .background(if (filled) Palette.SurfaceTop else Color.Transparent)
           .then(if (filled) Modifier.border(1.dp, Palette.Hairline, CircleShape) else Modifier)
@@ -250,7 +272,13 @@ fun IconAction(
           .semantics { contentDescription = label },
       contentAlignment = Alignment.Center,
   ) {
-    Icon(icon, contentDescription = null, tint = if (!enabled) Palette.Text3.copy(alpha = 0.45f) else tint, modifier = Modifier.size(iconSize))
+    if (on) Box(Modifier.size(minOf(size, iconSize * 1.7f)).background(Palette.Accent, CircleShape))
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = if (!enabled) Palette.Text3.copy(alpha = 0.45f) else if (on) Palette.OnAccent else tint,
+        modifier = Modifier.size(iconSize),
+    )
   }
 }
 
@@ -263,20 +291,34 @@ fun MessagePanel(
     body: String?,
     modifier: Modifier = Modifier,
     iconTint: Color = Palette.Text2,
+    /** Something went wrong: screen readers say it as soon as it shows. */
+    announce: Boolean = false,
     actions: @Composable FlowRowScope.() -> Unit = {},
 ) {
   val dims = LocalDims.current
   val type = LocalType.current
-  Column(modifier.padding(dims.gutter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-    Icon(icon, null, tint = iconTint, modifier = Modifier.size(dims.iconLarge * 1.3f))
-    Spacer(Modifier.height(dims.gap))
-    Text(title, style = type.heading, maxLines = 3)
-    if (body != null) {
-      Spacer(Modifier.height(8.dp))
-      Text(body, style = type.body.copy(color = Palette.Text2), maxLines = 4)
+  BoxWithConstraints(modifier.padding(dims.gutter), contentAlignment = Alignment.Center) {
+    val room = maxHeight
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      // Only the words scroll when large text needs more room than there is; the buttons stay in view.
+      Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (room / LocalDensity.current.fontScale > 120.dp) {
+          Icon(icon, null, tint = iconTint, modifier = Modifier.size(dims.iconLarge * 1.3f))
+          Spacer(Modifier.height(dims.gap))
+        }
+        Text(title, style = type.heading, textAlign = TextAlign.Center, modifier = if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Assertive } else Modifier)
+        if (body != null) {
+          Spacer(Modifier.height(8.dp))
+          Text(body, style = type.body.copy(color = Palette.Text2), textAlign = TextAlign.Center)
+        }
+      }
+      FlowRow(
+          Modifier.padding(top = dims.gap).heightIn(max = room / 2).verticalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(dims.gap / 2),
+          verticalArrangement = Arrangement.spacedBy(dims.gap / 2),
+          content = actions,
+      )
     }
-    Spacer(Modifier.height(dims.gap))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(dims.gap / 2), verticalArrangement = Arrangement.spacedBy(dims.gap / 2), content = actions)
   }
 }
 
@@ -292,3 +334,23 @@ fun Modifier.panel(corner: Dp): Modifier =
 /** Chrome floats above content. The dark tint stays readable without a live backdrop blur. */
 fun Modifier.chrome(corner: Dp = 24.dp): Modifier =
     this.clip(RoundedCornerShape(corner)).background(Palette.Glass).border(1.dp, Palette.Hairline, RoundedCornerShape(corner))
+
+/**
+ * Shows which control a keyboard, remote or car knob is on: a light ring with a dark line inside it,
+ * so it stands out on artwork and on the accent alike. Goes before the clip of a clickable element.
+ * Touch never focuses a button, so it never shows for touch.
+ */
+@Composable
+fun Modifier.focusRing(shape: Shape): Modifier {
+  var focused by remember { mutableStateOf(false) }
+  return onFocusChanged { focused = it.isFocused }
+      .drawWithContent {
+        drawContent()
+        if (!focused) return@drawWithContent
+        fun ring(inset: Float, width: Float, color: Color) =
+            inset(inset + width / 2) { drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(width)) }
+        val line = 3.dp.toPx()
+        ring(0f, line, Palette.Text)
+        ring(line, 2.dp.toPx(), Palette.Canvas)
+      }
+}

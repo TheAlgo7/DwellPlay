@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -82,7 +81,7 @@ private val Glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /** [onBack] is null where the rail already shows the way out (wide windows). */
 @Composable
-fun SettingsScreen(screen: Screen, onBack: (() -> Unit)?) {
+fun SettingsScreen(screen: Screen, actions: AppActions, onBack: (() -> Unit)?) {
   val dims = LocalDims.current
   val type = LocalType.current
   var tab by rememberSaveable { mutableStateOf(SettingsTab.PLAYBACK) }
@@ -117,7 +116,7 @@ fun SettingsScreen(screen: Screen, onBack: (() -> Unit)?) {
       SettingsTab.PLAYBACK -> playbackTab()
       SettingsTab.LOOK -> lookTab()
       SettingsTab.ONLINE -> onlineTab()
-      SettingsTab.ABOUT -> aboutTab(screen)
+      SettingsTab.ABOUT -> aboutTab(screen, actions)
     }
   }
 }
@@ -244,7 +243,7 @@ private fun LazyListScope.onlineTab() {
   }
 }
 
-private fun LazyListScope.aboutTab(screen: Screen) {
+private fun LazyListScope.aboutTab(screen: Screen, actions: AppActions) {
   item {
     Info(
         "This screen",
@@ -271,8 +270,10 @@ private fun LazyListScope.aboutTab(screen: Screen) {
   }
   item {
     ActionButton("Clear watch history", {
-      AppGraph.library.clearHistory()
-      AppMessages.say("History cleared")
+      actions.dialog(AppDialog.Confirm("Clear watch history?", "This empties Continue watching and forgets where you stopped in every video. The videos stay.", "Clear history") {
+        AppGraph.library.clearHistory()
+        AppMessages.say("History cleared")
+      })
     }, icon = Icons.Delete, modifier = Modifier.padding(top = LocalDims.current.gap / 2))
   }
   item {
@@ -296,6 +297,7 @@ private fun OnOffRow(title: String, body: String?, on: Boolean, onChange: (Boole
   Row(
       Modifier.fillMaxWidth()
           .defaultMinSize(minHeight = dims.touch)
+          .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
           .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
           .padding(vertical = 8.dp),
@@ -311,7 +313,7 @@ private fun OnOffRow(title: String, body: String?, on: Boolean, onChange: (Boole
 }
 
 @Composable
-private fun StatePill(on: Boolean) {
+fun StatePill(on: Boolean) {
   val dims = LocalDims.current
   val type = LocalType.current
   val fill by animateColorAsState(if (on) Palette.Accent else Palette.SurfaceHigh, tween(220, easing = Glide), label = "pill fill")
@@ -385,6 +387,7 @@ private fun <T> Segmented(
       )
       Box(
           Modifier.defaultMinSize(minWidth = dims.touch * 1.4f, minHeight = dims.touch)
+              .focusRing(CircleShape)
               .clip(CircleShape)
               .background(fill)
               .selectable(selected = on, role = role, onClick = { onPick(value) })
@@ -406,7 +409,7 @@ private fun ThemeTile(theme: AppTheme, selected: Boolean, onPick: () -> Unit, mo
   val outer = RoundedCornerShape(dims.sheetCorner)
   val ring by animateColorAsState(if (selected) c.accent else Palette.Hairline, tween(220, easing = Glide), label = "tile ring")
   Column(
-      modifier.clip(outer)
+      modifier.focusRing(outer).clip(outer)
           .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
           .padding(bottom = 8.dp)
   ) {

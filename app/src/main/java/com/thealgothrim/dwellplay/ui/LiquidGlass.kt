@@ -139,7 +139,7 @@ private fun Modifier.glassFill(backdrop: Backdrop?, corner: Dp, opacity: Float):
         val source = backdrop?.coordinates
         val mine = placement.coordinates
         var bent = false
-        if (lens != null && backdrop != null && source != null && mine != null && source.isAttached && mine.isAttached) {
+        if (Build.VERSION.SDK_INT >= 33 && lens != null && backdrop != null && source != null && mine != null && source.isAttached && mine.isAttached) {
           val at = source.localPositionOf(mine, Offset.Zero)
           // Record a margin around the glass so the blur and the bend never sample past the edge.
           val margin = 24.dp.toPx()

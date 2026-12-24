@@ -97,6 +97,7 @@ Following YouTube's required minimum functionality:
 - It plays only while visible. Closing the player screen, leaving the app or driving stops and unloads it.
 - A layout remount requests the hub's current position, playlist index, captions and play/pause intent, rather than replaying the original load. The hub rejects stale or restricted mount requests, and callbacks from a disposed or detached WebView are ignored.
 - Ads, controls and branding are untouched.
+- One exception, off in every public build: `youtubeZoom=true` in `local.properties`, together with a YouTube key, adds a Zoom button in full screen that pushes a cinema film's black bars off the edges. That hides the edges of YouTube's player, so it holds only while the video plays; a tap or a pause brings back the whole player.
 - Owners who disallow embedding produce "allowed only on YouTube", with a button to open the YouTube app.
 
 ## Things deliberately not built

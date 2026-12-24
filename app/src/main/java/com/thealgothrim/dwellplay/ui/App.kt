@@ -62,8 +62,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -104,6 +107,9 @@ sealed interface AppDialog {
   data object AddStream : AppDialog
   data class Jellyfin(val address: String? = null) : AppDialog
   data class Manage(val video: Video) : AppDialog
+
+  /** Asks before something that can't be undone. */
+  data class Confirm(val title: String, val body: String, val action: String, val onConfirm: () -> Unit) : AppDialog
 }
 
 /** Where the user is: four primary destinations, settings, a player and a drill-down. */
@@ -295,7 +301,7 @@ private fun TabContent(nav: AppNav, screen: Screen, actions: AppActions, railNav
     Tab.LIBRARY -> LibraryScreen(nav, actions)
     Tab.SEARCH -> SearchScreen(actions)
     Tab.SOURCES -> SourcesScreen(actions)
-    Tab.SETTINGS -> SettingsScreen(screen, onBack = if (railNavigation) null else ({ nav.tab = Tab.HOME }))
+    Tab.SETTINGS -> SettingsScreen(screen, actions, onBack = if (railNavigation) null else ({ nav.tab = Tab.HOME }))
   }
 }
 
@@ -331,7 +337,7 @@ private fun RailItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
   val fill by animateColorAsState(if (selected) Palette.Accent else Color.Transparent, tween(220, easing = Glide), label = "rail fill")
   val tint by animateColorAsState(if (selected) Palette.OnAccent else Palette.Text2, tween(200), label = "rail tint")
   Box(
-      Modifier.size(dims.touch).clip(CircleShape).background(fill)
+      Modifier.size(dims.touch).focusRing(CircleShape).clip(CircleShape).background(fill)
           .clickable(role = Role.Tab, onClick = onClick)
           .semantics { this.selected = selected },
       contentAlignment = Alignment.Center,
@@ -366,7 +372,7 @@ private fun DockItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
   val fill by animateColorAsState(if (selected) Palette.Accent else Color.Transparent, tween(220, easing = Glide), label = "dock fill")
   val tint by animateColorAsState(if (selected) Palette.OnAccent else Palette.Text2, tween(200), label = "dock tint")
   Row(
-      Modifier.height(dims.touch).defaultMinSize(minWidth = dims.touch).clip(CircleShape).background(fill)
+      Modifier.height(dims.touch).defaultMinSize(minWidth = dims.touch).focusRing(CircleShape).clip(CircleShape).background(fill)
           .clickable(role = Role.Tab, onClick = onClick)
           .semantics { this.selected = selected }
           .padding(horizontal = if (car) 22.dp else 13.dp),
@@ -402,7 +408,7 @@ private fun MiniPlayer(backdrop: Backdrop, onOpen: () -> Unit, modifier: Modifie
   val car = LocalScreen.current.isCar
   Glass(backdrop, corner = dims.sheetCorner, modifier = modifier.padding(horizontal = dims.gutter).widthIn(max = if (car) 760.dp else 560.dp).fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.sheetCorner)).clickable(onClick = onOpen).padding(8.dp),
+        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.sheetCorner)).clip(RoundedCornerShape(dims.sheetCorner)).clickable(onClickLabel = "Open the player", role = Role.Button, onClick = onOpen).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Artwork(np.video, Modifier.height(dims.touch - 4.dp).aspectRatio(16f / 9f))
@@ -432,9 +438,11 @@ private fun MessageBar(modifier: Modifier, visible: Boolean) {
   // Keep collecting while a YouTube player is shown, but discard rather than defer those toasts.
   LaunchedEffect(Unit) { AppMessages.flow.collect { message = it.takeIf { showMessages } } }
   LaunchedEffect(visible) { if (!visible) message = null }
+  // Longer when the phone's accessibility settings ask for more time to read.
+  val readingTime = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(3_500, containsText = true) ?: 3_500
   LaunchedEffect(message) {
     if (message != null) {
-      delay(3_500)
+      delay(readingTime)
       message = null
     }
   }
@@ -444,7 +452,7 @@ private fun MessageBar(modifier: Modifier, visible: Boolean) {
     Text(
         message.orEmpty(),
         style = type.body,
-        modifier = Modifier.padding(horizontal = dims.gutter).panel(dims.sheetCorner).background(Palette.SurfaceTop).padding(horizontal = dims.gap, vertical = 14.dp),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = dims.gutter).panel(dims.sheetCorner).background(Palette.SurfaceTop).padding(horizontal = dims.gap, vertical = 14.dp),
     )
   }
 }

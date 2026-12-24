@@ -84,3 +84,13 @@ Build personal and store variants, run meaningful safety regressions, inspect ph
 **Library.** Source and folder chips wrap onto another line instead of scrolling sideways off a phone.
 
 **One-tap add.** Home on the phone opens with a bar under the header. It looks at the clipboard's description only (Android's own link classification, Android 12+), which never shows the "pasted from your clipboard" notice: with a link copied it reads "Add the link you copied" with an accent Add, and one tap saves it, like a magnet link. It then shows the video's picture, "Added" and its title, with Play. With nothing usable copied, the tap opens the add box. The add box no longer fills itself from the clipboard: that left the cursor at the start of the link, so pasting again spliced two links together. It opens with the keyboard up and its Paste button replaces the box's text. A car screen doesn't show the bar.
+
+## 0.4.3 additions (24 December 2026)
+
+**Focus.** Anything a keyboard, a remote or the car's rotary knob can reach shows the same ring: 3dp of light with a 2dp dark line inside it, so it reads on artwork, on neutral surfaces and on the accent. It is one modifier, `focusRing`, in ui/Components.kt.
+
+**Chosen.** A chosen chip or list choice is filled with the accent, in both themes, with the accent's own text colour. Pop-ups follow Settings: a word in a pill or an accent fill, never a tick.
+
+**Asking first.** Clearing the watch history and removing a server ask once, in one short pop-up that names what goes.
+
+**Full screen in the car.** Android Auto's bottom strip hides while the picture is full screen and comes back on leaving.

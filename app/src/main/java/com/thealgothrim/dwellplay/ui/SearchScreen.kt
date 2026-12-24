@@ -1,7 +1,6 @@
 package com.thealgothrim.dwellplay.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,15 +32,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.thealgothrim.dwellplay.AppGraph
 import com.thealgothrim.dwellplay.core.links.LinkKind
 import com.thealgothrim.dwellplay.core.links.Links
-import com.thealgothrim.dwellplay.sources.AddResult
 import com.thealgothrim.dwellplay.core.model.Video
 import com.thealgothrim.dwellplay.core.policy.ResumeRules
 import com.thealgothrim.dwellplay.core.search.LocalSearch
+import com.thealgothrim.dwellplay.sources.AddResult
 import com.thealgothrim.dwellplay.sources.SearchResults
 import com.thealgothrim.dwellplay.ui.theme.LocalDims
 import com.thealgothrim.dwellplay.ui.theme.LocalHostCorners
@@ -159,7 +161,7 @@ fun SearchScreen(actions: AppActions) {
         if (r.youtube.isNotEmpty()) item { CardRow("YouTube", r.youtube, progressOf, actions.open) }
         r.youtubeNote?.let { note -> item { InlineNotice(note, "Settings") { actions.goTo(Tab.SETTINGS) } } }
         if (local.isEmpty() && r.servers.isEmpty() && r.youtube.isEmpty()) {
-          item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Nothing matched \"${r.query}\".", style = type.body.copy(color = Palette.Text2)) } }
+          item { Text("Nothing matched \"${r.query}\".", style = type.body.copy(color = Palette.Text2), modifier = Modifier.gutters().semantics { liveRegion = LiveRegionMode.Polite }) }
         }
       }
     }

@@ -20,10 +20,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thealgothrim.dwellplay.AppGraph
-import com.thealgothrim.dwellplay.car.Device
 import com.thealgothrim.dwellplay.core.model.Source
 import com.thealgothrim.dwellplay.core.model.SourceType
 import com.thealgothrim.dwellplay.sources.PhoneVideos
@@ -45,7 +46,7 @@ fun SourcesScreen(actions: AppActions) {
   val prefs by AppGraph.settings.prefs.collectAsState()
 
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter, top = dims.gutter, bottom = dims.gutter + LocalChromeInsets.current.bottom), verticalArrangement = Arrangement.spacedBy(dims.gap / 2)) {
-    item { Text("Your sources", style = type.hero) }
+    item { Text("Your sources", style = type.hero, modifier = Modifier.semantics { heading() }) }
     item {
       SourceLine(
           Icons.Folder,
@@ -77,7 +78,7 @@ fun SourcesScreen(actions: AppActions) {
               SourceLine(Icons.Folder, s.name, "${folders[s.id]?.size ?: 0} videos") {
                 ActionButton("Refresh", { library.refresh(s) }, icon = Icons.Refresh)
                 Spacer(Modifier.width(8.dp))
-                RemoveButton(s)
+                RemoveButton(s, actions)
               }
           SourceType.JELLYFIN -> {
             val shelf = shelves[s.id]
@@ -92,7 +93,7 @@ fun SourcesScreen(actions: AppActions) {
               if (shelf?.signInAgain == true) ActionButton("Sign in", { actions.dialog(AppDialog.Jellyfin(s.server?.baseUrl)) }, primary = true)
               else ActionButton("Refresh", { library.refresh(s) }, icon = Icons.Refresh)
               Spacer(Modifier.width(8.dp))
-              RemoveButton(s)
+              RemoveButton(s, actions)
             }
           }
           else -> Unit
@@ -100,7 +101,7 @@ fun SourcesScreen(actions: AppActions) {
       }
     }
     item { Spacer(Modifier.size(dims.gap)) }
-    item { Text("Add a source", style = type.heading) }
+    item { Text("Add a source", style = type.heading, modifier = Modifier.semantics { heading() }) }
     item {
       AddLine(Icons.Folder, "A folder or USB drive", "Pick a folder with the system file picker. Only that folder is read.") { ActionButton("Choose", actions.pickFolder) }
     }
@@ -128,11 +129,16 @@ fun SourcesScreen(actions: AppActions) {
 }
 
 @Composable
-private fun RemoveButton(s: Source) {
+private fun RemoveButton(s: Source, actions: AppActions) {
   val library = AppGraph.library
   IconAction(Icons.Delete, "Remove ${s.name}", onClick = {
-    library.removeSource(s.id)
-    AppMessages.say("Removed ${s.name}")
+    val body =
+        if (s.type == SourceType.JELLYFIN) "You'll need to sign in again to use this server. Nothing on the server is deleted."
+        else "DwellPlay stops showing this folder. The files stay where they are."
+    actions.dialog(AppDialog.Confirm("Remove ${s.name}?", body, "Remove") {
+      library.removeSource(s.id)
+      AppMessages.say("Removed ${s.name}")
+    })
   }, tint = Palette.Text2)
 }
 

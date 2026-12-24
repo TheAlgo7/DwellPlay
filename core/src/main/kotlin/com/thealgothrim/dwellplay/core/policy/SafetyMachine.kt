@@ -68,6 +68,28 @@ class SafetyMachine(
     return effects
   }
 
+  /** Whether the rules want the current title to be playing, with or without its picture. */
+  val playing: Boolean
+    get() =
+        when (val s = state) {
+          is State.Watching -> s.playing
+          is State.Hidden -> s.playback == HiddenPlayback.AUDIO_ONLY
+          is State.ResumePrompt -> s.audioPlaying
+          State.Idle -> false
+        }
+
+  /**
+   * The player reports that it started or paused: follow it, without telling it to do what it just
+   * did. Reports arrive late, so a command sent back for each one meets the next late report, and
+   * play and pause answer each other for ever. Only what the rules want different is sent, such as
+   * a pause when playing isn't allowed behind a hidden picture.
+   */
+  fun follow(playing: Boolean): List<Effect> {
+    if (playing == this.playing) return emptyList()
+    val done = if (playing) setOf(Effect.Play, Effect.ContinueAsAudio) else setOf(Effect.Pause)
+    return on(if (playing) Event.UserPlay else Event.UserPause).filter { it !in done }
+  }
+
   /**
    * Sound that started outside the app's screens (the car's media screen while driving, the
    * notification) with no picture showing. When a screen shows it later, it's a driving hide, so the
