@@ -23,27 +23,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.dwellplay.core.policy.Screen
 
-/** The two looks. Crimson is DwellPlay's own; Doom came over from DepartPlay. */
+/** The looks in Settings. The first is DwellPlay's own; the names are stored, so they never change. */
 enum class AppTheme(val label: String, val blurb: String) {
-  CRIMSON("Crimson", "Graphite and Algothrim crimson."),
-  DOOM("Doom", "Cloak black and stained-glass green.");
+  CHAMPAGNE("Champagne Gold", "Warm graphite, soft gold"),
+  ICE("Ice Blue", "Cool graphite, clear blue"),
+  TITANIUM("Titanium Silver", "Neutral graphite, no colour"),
+  AMBER("Warm Amber", "Warm graphite, lamp light"),
+  VIOLET("Electric Violet", "Violet graphite, bright violet"),
+  CRIMSON("Crimson", "The Algothrim's own red"),
+  DOOM("Doom", "Cloak and stained-glass green");
 
   val colors: Colors
     get() =
         when (this) {
+          CHAMPAGNE -> ChampagneColors
+          ICE -> IceColors
+          TITANIUM -> TitaniumColors
+          AMBER -> AmberColors
+          VIOLET -> VioletColors
           CRIMSON -> CrimsonColors
           DOOM -> DoomColors
         }
 
   companion object {
-    /** Unknown or missing names fall back to Crimson, so an old or edited prefs file never breaks the app. */
-    fun from(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: CRIMSON
+    /** Unknown or missing names fall back to the default, so an old or edited prefs file never breaks the app. */
+    fun from(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: CHAMPAGNE
   }
 }
 
 /**
- * One theme's colours. Both are dark cinema: near-black depth, neutral readable content, the accent
- * for intent (progress, selection, primary actions), never for small text. Safety is never colour alone.
+ * One theme's colours. Each is a single soft material: [canvas], the [light] and [shade] that raise
+ * things out of it, and the [well] things are pressed into. It is a mid dark on purpose: on near-black
+ * the shade has nowhere to go and the relief disappears. The accent is for intent (progress,
+ * selection, primary actions), never for small text. Safety is never colour alone.
  */
 @Immutable
 data class Colors(
@@ -58,42 +70,194 @@ data class Colors(
     val text3: Color,
     val accent: Color,
     val onAccent: Color,
+    /** The lit edge, to the upper left of anything raised. */
+    val light: Color,
+    /** The cast shade, to the lower right. */
+    val shade: Color,
+    /** A raised face runs from this at the top left to [faceBottom]. */
+    val faceTop: Color,
+    val faceBottom: Color,
+    /** The floor of anything pressed in. */
+    val well: Color,
+    /** The outline of a text field: 3:1 against the canvas, since a soft shadow alone can't show where to type. */
+    val edge: Color,
+    /** The accent for icons and thin lines straight on the material, light enough to read there. */
+    val accentInk: Color,
+    val accentTop: Color,
+    val accentBottom: Color,
 ) {
-  val glass: Color get() = surface.copy(alpha = 0.92f)
-  val accentSoft: Color get() = accent.copy(alpha = 0.14f)
   val scrim: Color get() = canvas.copy(alpha = 0.9f)
 }
 
-val CrimsonColors =
+// The palettes come from tools/icon/themes.py (--kotlin), which also checks their contrast and draws
+// the launcher and splash art from the same numbers. Change them there.
+
+val ChampagneColors =
     Colors(
-        canvas = Color(0xFF08090B),
-        canvasRaised = Color(0xFF101115),
-        surface = Color(0xFF17181C),
-        surfaceHigh = Color(0xFF222329),
-        surfaceTop = Color(0xFF2D2E35),
-        hairline = Color(0x18F2F2F2),
-        text = Color(0xFFF2F2F2),
-        text2 = Color(0xFFA9ABB2),
-        text3 = Color(0xFF94969F),
-        accent = Color(0xFFC9183C),
-        onAccent = Color(0xFFF2F2F2),
+        canvas = Color(0xFF262321),
+        canvasRaised = Color(0xFF2A2725),
+        surface = Color(0xFF2A2725),
+        surfaceHigh = Color(0xFF302D2B),
+        surfaceTop = Color(0xFF393634),
+        hairline = Color(0x18F4F2F1),
+        text = Color(0xFFF4F2F1),
+        text2 = Color(0xFFB9B5B2),
+        text3 = Color(0xFF9E9A98),
+        accent = Color(0xFFC9AD7F),
+        onAccent = Color(0xFF13100D),
+        light = Color(0xFF3E3A37),
+        shade = Color(0xFF0E0C0A),
+        faceTop = Color(0xFF302D2B),
+        faceBottom = Color(0xFF211E1C),
+        well = Color(0xFF1D1A18),
+        edge = Color(0xFF7C7875),
+        accentInk = Color(0xFFC9AD7F),
+        accentTop = Color(0xFFD8BB8D),
+        accentBottom = Color(0xFFB19668),
     )
 
-/** Doctor Doom: a green-black cloak and the stained-glass green, as on his Fire TV theme. */
+val IceColors =
+    Colors(
+        canvas = Color(0xFF1F2429),
+        canvasRaised = Color(0xFF23282D),
+        surface = Color(0xFF23282D),
+        surfaceHigh = Color(0xFF292F34),
+        surfaceTop = Color(0xFF32373D),
+        hairline = Color(0x18F0F3F5),
+        text = Color(0xFFF0F3F5),
+        text2 = Color(0xFFB0B7BD),
+        text3 = Color(0xFF959CA2),
+        accent = Color(0xFF8ABCE8),
+        onAccent = Color(0xFF0A1117),
+        light = Color(0xFF353B42),
+        shade = Color(0xFF090D10),
+        faceTop = Color(0xFF292F34),
+        faceBottom = Color(0xFF1A1F24),
+        well = Color(0xFF171C20),
+        edge = Color(0xFF737A80),
+        accentInk = Color(0xFF8ABCE8),
+        accentTop = Color(0xFF98CAF7),
+        accentBottom = Color(0xFF73A4CF),
+    )
+
+val TitaniumColors =
+    Colors(
+        canvas = Color(0xFF222425),
+        canvasRaised = Color(0xFF262729),
+        surface = Color(0xFF262729),
+        surfaceHigh = Color(0xFF2D2E30),
+        surfaceTop = Color(0xFF353739),
+        hairline = Color(0x18F2F2F3),
+        text = Color(0xFFF2F2F3),
+        text2 = Color(0xFFB4B6B8),
+        text3 = Color(0xFF9A9B9E),
+        accent = Color(0xFFD1D5DB),
+        onAccent = Color(0xFF0F1113),
+        light = Color(0xFF393B3D),
+        shade = Color(0xFF0B0C0E),
+        faceTop = Color(0xFF2C2E30),
+        faceBottom = Color(0xFF1E1F21),
+        well = Color(0xFF1A1B1D),
+        edge = Color(0xFF77797B),
+        accentInk = Color(0xFFD1D5DB),
+        accentTop = Color(0xFFE0E4EA),
+        accentBottom = Color(0xFFB9BDC3),
+    )
+
+val AmberColors =
+    Colors(
+        canvas = Color(0xFF27231E),
+        canvasRaised = Color(0xFF2B2722),
+        surface = Color(0xFF2B2722),
+        surfaceHigh = Color(0xFF312D29),
+        surfaceTop = Color(0xFF3A3631),
+        hairline = Color(0x18F4F2F0),
+        text = Color(0xFFF4F2F0),
+        text2 = Color(0xFFBAB5AF),
+        text3 = Color(0xFFA09A95),
+        accent = Color(0xFFE8A65D),
+        onAccent = Color(0xFF150F0A),
+        light = Color(0xFF3F3934),
+        shade = Color(0xFF0F0C09),
+        faceTop = Color(0xFF322D28),
+        faceBottom = Color(0xFF221E1A),
+        well = Color(0xFF1E1A16),
+        edge = Color(0xFF7D7873),
+        accentInk = Color(0xFFE8A65D),
+        accentTop = Color(0xFFF7B46B),
+        accentBottom = Color(0xFFCF8F45),
+    )
+
+val VioletColors =
+    Colors(
+        canvas = Color(0xFF24222A),
+        canvasRaised = Color(0xFF28262E),
+        surface = Color(0xFF28262E),
+        surfaceHigh = Color(0xFF2E2D34),
+        surfaceTop = Color(0xFF37353D),
+        hairline = Color(0x18F2F2F6),
+        text = Color(0xFFF2F2F6),
+        text2 = Color(0xFFB6B4BE),
+        text3 = Color(0xFF9B9AA3),
+        accent = Color(0xFFA78BFA),
+        onAccent = Color(0xFF110F18),
+        light = Color(0xFF3B3943),
+        shade = Color(0xFF0C0B11),
+        faceTop = Color(0xFF2E2C35),
+        faceBottom = Color(0xFF1F1E25),
+        well = Color(0xFF1B1A21),
+        edge = Color(0xFF797781),
+        accentInk = Color(0xFFA78BFA),
+        accentTop = Color(0xFFB599FF),
+        accentBottom = Color(0xFF9074E0),
+    )
+
+val CrimsonColors =
+    Colors(
+        canvas = Color(0xFF232327),
+        canvasRaised = Color(0xFF27272B),
+        surface = Color(0xFF27272B),
+        surfaceHigh = Color(0xFF2D2D32),
+        surfaceTop = Color(0xFF36363B),
+        hairline = Color(0x18F2F2F4),
+        text = Color(0xFFF2F2F4),
+        text2 = Color(0xFFB5B5BB),
+        text3 = Color(0xFF9B9BA0),
+        accent = Color(0xFFC9183C),
+        onAccent = Color(0xFFF7F4F5),
+        light = Color(0xFF3A3A3F),
+        shade = Color(0xFF0C0C0F),
+        faceTop = Color(0xFF2D2D32),
+        faceBottom = Color(0xFF1E1E23),
+        well = Color(0xFF1B1B1F),
+        edge = Color(0xFF78787D),
+        accentInk = Color(0xFFF64C5F),
+        accentTop = Color(0xFFD32744),
+        accentBottom = Color(0xFFAE0027),
+    )
+
 val DoomColors =
     Colors(
-        canvas = Color(0xFF070C08),
-        canvasRaised = Color(0xFF0D140F),
-        surface = Color(0xFF141C16),
-        surfaceHigh = Color(0xFF1D271F),
-        surfaceTop = Color(0xFF27332A),
-        hairline = Color(0x18EEF2EC),
-        text = Color(0xFFEEF2EC),
-        text2 = Color(0xFFA6AEA5),
-        text3 = Color(0xFF929A91),
+        canvas = Color(0xFF1F261D),
+        canvasRaised = Color(0xFF232A21),
+        surface = Color(0xFF232A21),
+        surfaceHigh = Color(0xFF2A3027),
+        surfaceTop = Color(0xFF323930),
+        hairline = Color(0x18F0F4EF),
+        text = Color(0xFFF0F4EF),
+        text2 = Color(0xFFB0B9AE),
+        text3 = Color(0xFF969E93),
         accent = Color(0xFF6FCB45),
-        // The green is light, so text on it is the cloak's black, not white (contrast 9.6:1).
-        onAccent = Color(0xFF070C08),
+        onAccent = Color(0xFF0B1308),
+        light = Color(0xFF353D32),
+        shade = Color(0xFF090E08),
+        faceTop = Color(0xFF293027),
+        faceBottom = Color(0xFF1B2119),
+        well = Color(0xFF171D15),
+        edge = Color(0xFF747B71),
+        accentInk = Color(0xFF6FCB45),
+        accentTop = Color(0xFF7DDA55),
+        accentBottom = Color(0xFF57B327),
     )
 
 /**
@@ -102,7 +266,7 @@ val DoomColors =
  * or drawing is redrawn when it changes, which is what lets [Palette] stay a plain object.
  */
 object ThemeState {
-  var theme by mutableStateOf(AppTheme.CRIMSON)
+  var theme by mutableStateOf(AppTheme.CHAMPAGNE)
 }
 
 /**
@@ -116,14 +280,17 @@ object Palette {
   val Surface: Color get() = c.surface
   val SurfaceHigh: Color get() = c.surfaceHigh
   val SurfaceTop: Color get() = c.surfaceTop
-  val Glass: Color get() = c.glass
   val Hairline: Color get() = c.hairline
   val Text: Color get() = c.text
   val Text2: Color get() = c.text2
   val Text3: Color get() = c.text3
   val Accent: Color get() = c.accent
   val OnAccent: Color get() = c.onAccent
-  val AccentSoft: Color get() = c.accentSoft
+  val AccentInk: Color get() = c.accentInk
+  val AccentBottom: Color get() = c.accentBottom
+  val Shade: Color get() = c.shade
+  val Well: Color get() = c.well
+  val Edge: Color get() = c.edge
   val Warning = Color(0xFFFFB85C)
   val Error = Color(0xFFFF6B6B)
   val Scrim: Color get() = c.scrim
@@ -145,7 +312,6 @@ data class Dims(
     val cardWidth: Dp,
     val corner: Dp,
     val sheetCorner: Dp,
-    val rail: Dp,
 )
 
 @Immutable
@@ -162,8 +328,8 @@ data class DwellType(
 private fun style(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, line: TextUnit = size * 1.25f) =
     TextStyle(fontSize = size, fontWeight = weight, lineHeight = line, color = color)
 
-val CarDims = Dims(76.dp, 88.dp, 44.dp, 36.dp, 24.dp, 32.dp, 24.dp, 36.dp, 336.dp, 12.dp, 24.dp, 128.dp)
-val PhoneDims = Dims(48.dp, 72.dp, 28.dp, 24.dp, 20.dp, 20.dp, 12.dp, 28.dp, 248.dp, 12.dp, 24.dp, 88.dp)
+val CarDims = Dims(76.dp, 88.dp, 44.dp, 36.dp, 24.dp, 32.dp, 24.dp, 36.dp, 336.dp, 18.dp, 30.dp)
+val PhoneDims = Dims(48.dp, 72.dp, 28.dp, 24.dp, 20.dp, 20.dp, 12.dp, 28.dp, 248.dp, 18.dp, 28.dp)
 
 /** Car: 32sp headings, 28sp titles, 24sp is the floor for anything that matters. */
 fun carType(c: Colors) =
@@ -189,7 +355,7 @@ fun phoneType(c: Colors) =
     )
 
 val LocalDims = staticCompositionLocalOf { PhoneDims }
-val LocalType = staticCompositionLocalOf { phoneType(CrimsonColors) }
+val LocalType = staticCompositionLocalOf { phoneType(ChampagneColors) }
 val LocalScreen = staticCompositionLocalOf { Screen.PHONE }
 
 val Screen.isCar: Boolean

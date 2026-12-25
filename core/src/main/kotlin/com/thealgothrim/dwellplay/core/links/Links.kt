@@ -19,6 +19,9 @@ object Links {
   private val ID = Regex("^[A-Za-z0-9_-]{11}$")
   private val LIST = Regex("^[A-Za-z0-9_-]{10,64}$")
   private val URL_IN_TEXT = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+  /** A YouTube address typed or copied without its https://. */
+  private val BARE_YOUTUBE =
+      Regex("""(?<![\w@./-])(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)/[^\s<>"']+""", RegexOption.IGNORE_CASE)
   private val YOUTUBE_HOSTS =
       setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be")
 
@@ -40,7 +43,15 @@ object Links {
       )
 
   /** The first link in [text] (share text often carries a title before the link). */
-  fun firstUrl(text: String): String? = URL_IN_TEXT.find(text.trim())?.value?.trimEnd('.', ',', ')', ']')
+  fun firstUrl(text: String): String? {
+    val found = URL_IN_TEXT.find(text)?.value ?: BARE_YOUTUBE.find(text)?.let { "https://${it.value}" } ?: return null
+    // Pasting twice runs two links together. Only YouTube links are cut there: a stream link may
+    // rightly carry another address inside it.
+    val second = Regex("https?://", RegexOption.IGNORE_CASE).find(found, startIndex = 1)?.range?.first
+    val first = if (second == null) found else found.substring(0, second)
+    val host = runCatching { URI(first).host }.getOrNull()?.lowercase()
+    return (if (host in YOUTUBE_HOSTS) first else found).trimEnd('.', ',', ')', ']')
+  }
 
   fun classify(text: String): LinkKind {
     val url = firstUrl(text) ?: return LinkKind.Unsupported("That doesn't look like a link.")

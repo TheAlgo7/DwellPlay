@@ -14,12 +14,12 @@ import com.thealgothrim.dwellplay.data.Settings
  * Applies the chosen theme everywhere it shows: the app (at once), the splash screen and the
  * launcher icon.
  *
- * The launcher icon is one of two activity aliases (AndroidManifest.xml), each with its own icon.
+ * The launcher icon is one of several activity aliases (AndroidManifest.xml), each with its own icon.
  * Switching them removes the task the old one started (measured on Android 16: the process and its
  * sound live on, the window goes), so [syncLauncherIcon] runs only once the app has left the screen,
  * and waits while something plays so a film in progress is never closed under the user.
  *
- * The splash is chosen per theme on Android 13 and newer; older phones keep the crimson one. Android
+ * The splash is chosen per theme on Android 13 and newer; older phones keep the default one. Android
  * Auto's car-screen entry keeps the app icon either way.
  */
 object Themes {
@@ -35,7 +35,16 @@ object Themes {
   /** The splash the next cold start shows. */
   fun syncSplash(activity: Activity) {
     if (Build.VERSION.SDK_INT < 33) return
-    val style = if (ThemeState.theme == AppTheme.DOOM) R.style.Theme_DwellPlay_Doom else R.style.Theme_DwellPlay
+    val style =
+        when (ThemeState.theme) {
+          AppTheme.CHAMPAGNE -> R.style.Theme_DwellPlay
+          AppTheme.ICE -> R.style.Theme_DwellPlay_Ice
+          AppTheme.TITANIUM -> R.style.Theme_DwellPlay_Titanium
+          AppTheme.AMBER -> R.style.Theme_DwellPlay_Amber
+          AppTheme.VIOLET -> R.style.Theme_DwellPlay_Violet
+          AppTheme.CRIMSON -> R.style.Theme_DwellPlay_Crimson
+          AppTheme.DOOM -> R.style.Theme_DwellPlay_Doom
+        }
     runCatching { activity.splashScreen.setSplashScreenTheme(style) }.onFailure { Log.w(TAG, "Splash theme not set", it) }
   }
 
@@ -49,9 +58,9 @@ object Themes {
           val component = ComponentName(context, launcherAlias(t))
           val on = t == wanted
           val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-          // Crimson is enabled in the manifest, so its default state counts as on.
+          // The default is enabled in the manifest, so its default state counts as on.
           val current = pm.getComponentEnabledSetting(component)
-          val isOn = current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && t == AppTheme.CRIMSON)
+          val isOn = current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && t == AppTheme.CHAMPAGNE)
           if (isOn == on) null else component to state
         }
     if (changes.isEmpty()) return
@@ -69,7 +78,12 @@ object Themes {
   private fun launcherAlias(t: AppTheme): String =
       "com.thealgothrim.dwellplay." +
           when (t) {
-            AppTheme.CRIMSON -> "MainActivity"
+            AppTheme.CHAMPAGNE -> "MainActivity"
+            AppTheme.ICE -> "LauncherIce"
+            AppTheme.TITANIUM -> "LauncherTitanium"
+            AppTheme.AMBER -> "LauncherAmber"
+            AppTheme.VIOLET -> "LauncherViolet"
+            AppTheme.CRIMSON -> "LauncherCrimson"
             AppTheme.DOOM -> "LauncherDoom"
           }
 

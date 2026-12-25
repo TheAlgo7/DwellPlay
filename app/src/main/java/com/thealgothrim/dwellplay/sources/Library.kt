@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 const val STREAMS_SOURCE_ID = "streams"
 
@@ -253,8 +254,21 @@ class Library(
   suspend fun addLink(text: String, name: String? = null): AddResult =
       when (val kind = Links.classify(text)) {
         is LinkKind.YouTube -> {
-          val v = youtube.describe(kind.link.videoId, kind.link.playlistId, kind.link.startSeconds)
+          val link = kind.link
+          // The title is a nicety. On a weak signal the link is saved without it, and the title follows.
+          val found =
+              withTimeoutOrNull(TITLE_WAIT_MS) { youtube.describe(link.videoId, link.playlistId, link.startSeconds) }
+                  ?: youtube.placeholder(link.videoId, link.playlistId, link.startSeconds)
+          val untitled = YouTubeCatalog.isPlaceholder(found.title)
+          val existing = store.current.saved.firstOrNull { it.id == found.id }
+          val v =
+              when {
+                existing == null -> found
+                untitled -> existing.copy(ref = found.ref, addedAtMs = found.addedAtMs)
+                else -> found.copy(durationMs = existing.durationMs)
+              }
           save(v)
+          if (untitled) repairTitles()
           AddResult.Added(v)
         }
         is LinkKind.Stream -> {
@@ -386,5 +400,6 @@ class Library(
 
   private companion object {
     const val TAG = "Library"
+    const val TITLE_WAIT_MS = 1_500L
   }
 }

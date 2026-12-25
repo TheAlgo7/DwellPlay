@@ -61,6 +61,7 @@ Four things no documentation mentions:
 3. **Android Auto draws its own buttons in two corners.** For a few seconds after the app opens, a back arrow sits top-left and an "Exit" button top-right, on top of the app. Nothing of DwellPlay's that can be tapped goes in those corners on Android Auto (`LocalHostCorners`).
    Seen in the real Curvv on 24 December: a back arrow bottom-left and the app grid button bottom-right, in a strip along the bottom edge. The full-screen player asks for that strip to hide (`ImmersiveBars`) and keeps its own buttons above it if Android Auto refuses. Checked only on a simulated car display so far.
 4. **Reopening while something plays comes with an action.** Android Auto restarts the activity with `MEDIA_SHOW_PLAYBACK_VIEW`; DwellPlay then goes straight to its player, which is waiting on Resume.
+5. **"Parked" is the car's word, not ours.** Android Auto decides from what the head unit reports, and DwellPlay has no say on this route. Reported from an older Thar on wired Android Auto (December 2026, DwellPlay 0.4.0): with the engine off it counted as driving, and DwellPlay opened only with the engine on and the gearbox in neutral. The cause is not confirmed; no log was taken in the car.
 
 To read that log yourself: `adb logcat | grep -E "GH.AvailableAppFinder|CAR.VALIDATOR"`.
 

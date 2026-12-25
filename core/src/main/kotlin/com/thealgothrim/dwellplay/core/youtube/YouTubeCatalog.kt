@@ -39,9 +39,16 @@ class YouTubeCatalog(
               DwellJson.decodeFromString(OEmbed.serializer(), http.fetch(Request.Builder().url(url).build()))
             }
             .getOrNull()
-    val id = if (videoId != null) "yt:$videoId" else "ytpl:$playlistId"
-    return Video(
-        id = id,
+    return entry(videoId, playlistId, startSeconds, now, meta)
+  }
+
+  /** The library entry straight away, with a stand-in title: nothing here waits for the network. */
+  fun placeholder(videoId: String?, playlistId: String?, startSeconds: Int = 0, now: Long = System.currentTimeMillis()): Video =
+      entry(videoId, playlistId, startSeconds, now, meta = null)
+
+  private fun entry(videoId: String?, playlistId: String?, startSeconds: Int, now: Long, meta: OEmbed?): Video =
+      Video(
+        id = if (videoId != null) "yt:$videoId" else "ytpl:$playlistId",
         sourceId = YOUTUBE_SOURCE_ID,
         type = SourceType.YOUTUBE,
         title = meta?.title ?: if (videoId != null) PLACEHOLDER_VIDEO else PLACEHOLDER_PLAYLIST,
@@ -50,8 +57,7 @@ class YouTubeCatalog(
         ref = MediaRef.YouTube(videoId, playlistId, startSeconds),
         addedAtMs = now,
         aspect = 16f / 9f,
-    )
-  }
+      )
 
   /** Embeddable videos matching [query]. Needs an API key (100 quota units a search, 10,000 a day free). */
   suspend fun search(query: String, max: Int = 24): List<Video> {

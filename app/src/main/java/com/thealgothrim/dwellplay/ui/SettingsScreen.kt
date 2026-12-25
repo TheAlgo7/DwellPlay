@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,11 +47,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thealgothrim.dwellplay.AppGraph
@@ -61,9 +64,7 @@ import com.thealgothrim.dwellplay.data.PictureFit
 import com.thealgothrim.dwellplay.data.SkipChoices
 import com.thealgothrim.dwellplay.ui.theme.AppTheme
 import com.thealgothrim.dwellplay.ui.theme.LocalDims
-import com.thealgothrim.dwellplay.ui.theme.LocalScreen
 import com.thealgothrim.dwellplay.ui.theme.LocalType
-import com.thealgothrim.dwellplay.ui.theme.isCar
 import com.thealgothrim.dwellplay.ui.theme.Palette
 import com.thealgothrim.dwellplay.ui.theme.ThemeState
 import com.thealgothrim.dwellplay.ui.theme.Themes
@@ -76,29 +77,26 @@ private enum class SettingsTab(val label: String) {
   ABOUT("About"),
 }
 
-/** The house curve (the dock's), for state changes in here. */
+/** The house curve, for state changes in here. */
 private val Glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-/** [onBack] is null where the rail already shows the way out (wide windows). */
 @Composable
-fun SettingsScreen(screen: Screen, actions: AppActions, onBack: (() -> Unit)?) {
+fun SettingsScreen(screen: Screen, actions: AppActions, onBack: () -> Unit) {
   val dims = LocalDims.current
   val type = LocalType.current
   var tab by rememberSaveable { mutableStateOf(SettingsTab.PLAYBACK) }
 
   // Rows read badly stretched across a wide car panel: the content keeps a comfortable width.
   LazyColumn(
-      Modifier.fillMaxHeight().widthIn(max = 920.dp + gutterStart()),
-      contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter, top = dims.gap / 2, bottom = dims.gutter + LocalChromeInsets.current.bottom),
+      Modifier.fillMaxHeight().widthIn(max = 920.dp),
+      contentPadding = PaddingValues(start = dims.gutter, end = dims.gutter, top = dims.gap / 2, bottom = dims.gutter + LocalChromeInsets.current.bottom),
       verticalArrangement = Arrangement.spacedBy(dims.gap / 2),
   ) {
     item {
       // With a back arrow, the row shifts so the arrow itself (not its touch target) lines up with the content.
-      val shift = if (onBack != null) -(dims.touch - dims.icon) / 2 else 0.dp
+      val shift = -(dims.touch - dims.icon) / 2
       Row(Modifier.offset(x = shift), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-          IconAction(Icons.Back, "Back", onClick = onBack, modifier = Modifier.padding(end = 4.dp))
-        }
+        IconAction(Icons.Back, "Back", onClick = onBack, modifier = Modifier.padding(end = 4.dp))
         Text("Settings", style = type.hero, modifier = Modifier.semantics { heading() })
       }
     }
@@ -167,12 +165,19 @@ private fun LazyListScope.playbackTab() {
 private fun LazyListScope.lookTab() {
   item {
     val dims = LocalDims.current
-    // Two pictures side by side, each a small DwellPlay in that theme. One tap picks. A car panel is
-    // short, so there they stay small enough to leave their names above the mini player.
-    val maxRow = if (LocalScreen.current.isCar) 500.dp else 720.dp
-    Row(Modifier.widthIn(max = maxRow).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
-      for (t in AppTheme.entries) {
-        ThemeTile(t, selected = ThemeState.theme == t, onPick = { Themes.choose(AppGraph.settings, t) }, modifier = Modifier.weight(1f))
+    // Each a small DwellPlay in that theme's own material. One tap picks.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      // Fewer across at large text, so "Champagne" is never broken in two.
+      val word = with(LocalDensity.current) { LocalType.current.title.fontSize.toDp() } * 5.6f
+      val fits = (maxWidth / (word + dims.gap + 4.dp)).toInt().coerceAtLeast(1)
+      val across = (if (maxWidth >= 760.dp) 4 else if (maxWidth >= 520.dp) 3 else 2).coerceAtMost(fits)
+      Column(verticalArrangement = Arrangement.spacedBy(dims.gap + 6.dp)) {
+        for (row in AppTheme.entries.chunked(across)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(dims.gap + 4.dp)) {
+            for (t in row) ThemeTile(t, selected = ThemeState.theme == t, onPick = { Themes.choose(AppGraph.settings, t) }, modifier = Modifier.weight(1f))
+            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+          }
+        }
       }
     }
   }
@@ -288,18 +293,18 @@ private fun Group(title: String) {
 
 /**
  * A setting that is on or off. The whole row is the target, and its state is a word in a pill
- * (accent filled when on), never a tick or a switch.
+ * (a raised accent key when on, pressed in when off), never a tick or a switch.
  */
 @Composable
 private fun OnOffRow(title: String, body: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+  val interaction = remember { MutableInteractionSource() }
   val dims = LocalDims.current
   val type = LocalType.current
   Row(
       Modifier.fillMaxWidth()
           .defaultMinSize(minHeight = dims.touch)
           .focusRing(RoundedCornerShape(dims.corner))
-          .clip(RoundedCornerShape(dims.corner))
-          .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+          .toggleable(value = on, interactionSource = interaction, indication = null, role = Role.Switch, onValueChange = onChange)
           .padding(vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -316,14 +321,12 @@ private fun OnOffRow(title: String, body: String?, on: Boolean, onChange: (Boole
 fun StatePill(on: Boolean) {
   val dims = LocalDims.current
   val type = LocalType.current
-  val fill by animateColorAsState(if (on) Palette.Accent else Palette.SurfaceHigh, tween(220, easing = Glide), label = "pill fill")
   val ink by animateColorAsState(if (on) Palette.OnAccent else Palette.Text2, tween(200), label = "pill ink")
   // The row speaks the state (Switch role); the word here is for the eye.
   Box(
       Modifier.clearAndSetSemantics {}
           .defaultMinSize(minWidth = dims.touch * 1.35f, minHeight = dims.touch * 0.72f)
-          .clip(CircleShape)
-          .background(fill),
+          .then(if (on) Modifier.raised(CircleShape, 4.dp, accent = true) else Modifier.sunken(CircleShape, 3.dp)),
       contentAlignment = Alignment.Center,
   ) {
     Text(if (on) "On" else "Off", style = type.button.copy(color = ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 14.dp))
@@ -343,9 +346,8 @@ private fun ChoiceRow(title: String, body: String, choices: @Composable () -> Un
 }
 
 /**
- * One-tap choices in a capsule. [accent]: the chosen one fills with the theme's accent (a setting's
- * state). Without it, the chosen one is a lifted surface (which tab is showing), keeping the accent
- * for states.
+ * One-tap choices in a trough, the chosen one a raised key. [accent]: in the accent (a setting's
+ * state). Without it, in plain material (which tab is showing), keeping the accent for states.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -362,20 +364,12 @@ private fun <T> Segmented(
   val shape = RoundedCornerShape(dims.touch / 2 + 4.dp)
   // Wraps onto a second line rather than scrolling sideways when a narrow window can't fit it.
   FlowRow(
-      modifier.clip(shape).background(Palette.Surface).border(1.dp, Palette.Hairline, shape).padding(4.dp),
+      modifier.sunken(shape).padding(4.dp),
       horizontalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     for ((value, label) in options) {
       val on = value == selected
-      val fill by animateColorAsState(
-          when {
-            !on -> Color.Transparent
-            accent -> Palette.Accent
-            else -> Palette.SurfaceTop
-          },
-          tween(220, easing = Glide),
-          label = "segment fill",
-      )
+      val interaction = remember(value) { MutableInteractionSource() }
       val ink by animateColorAsState(
           when {
             !on -> Palette.Text2
@@ -388,9 +382,8 @@ private fun <T> Segmented(
       Box(
           Modifier.defaultMinSize(minWidth = dims.touch * 1.4f, minHeight = dims.touch)
               .focusRing(CircleShape)
-              .clip(CircleShape)
-              .background(fill)
-              .selectable(selected = on, role = role, onClick = { onPick(value) })
+              .key(CircleShape, interaction, rest = if (on) 1f else 0f, depth = 3.dp, accent = on && accent)
+              .selectable(selected = on, interactionSource = interaction, indication = null, role = role, onClick = { onPick(value) })
               .padding(horizontal = dims.gap),
           contentAlignment = Alignment.Center,
       ) {
@@ -400,72 +393,61 @@ private fun <T> Segmented(
   }
 }
 
-/** A small DwellPlay drawn in [theme]'s colours, whatever the current theme: the picture to pick. */
+/** A small DwellPlay in [theme]'s own material, whatever the current theme: the picture to pick. */
 @Composable
 private fun ThemeTile(theme: AppTheme, selected: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {
   val dims = LocalDims.current
   val type = LocalType.current
   val c = theme.colors
   val outer = RoundedCornerShape(dims.sheetCorner)
-  val ring by animateColorAsState(if (selected) c.accent else Palette.Hairline, tween(220, easing = Glide), label = "tile ring")
+  val ring by animateColorAsState(if (selected) c.accentInk else Color.Transparent, tween(220, easing = Glide), label = "tile ring")
+  val interaction = remember { MutableInteractionSource() }
   Column(
-      modifier.focusRing(outer).clip(outer)
-          .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
-          .padding(bottom = 8.dp)
+      modifier.focusRing(outer)
+          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onPick)
+          .padding(bottom = 4.dp)
   ) {
-    BoxWithConstraints(
-        Modifier.fillMaxWidth()
-            .aspectRatio(4f / 3f)
-            .clip(outer)
-            .background(c.canvas)
-            .border(if (selected) 2.dp else 1.dp, ring, outer)
-    ) {
-      // Everything scales with the tile, so it reads the same on a phone and a car panel.
-      val u: Dp = maxWidth / 20
-      Column(Modifier.padding(u * 1.4f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Image(
-              rememberVectorPainter(Icons.Monogram),
-              contentDescription = null,
-              colorFilter = ColorFilter.tint(c.accent),
-              modifier = Modifier.height(u * 1.2f).aspectRatio(Icons.MARK_ASPECT),
-          )
-          Spacer(Modifier.width(u * 0.6f))
-          Box(Modifier.width(u * 5f).height(u * 0.8f).clip(CircleShape).background(c.text))
+    Box(Modifier.key(outer, interaction).border(2.dp, ring, outer).padding(5.dp)) {
+      BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(dims.sheetCorner - 5.dp)).background(c.canvas)) {
+        // Everything scales with the tile, so it reads the same on a phone and a car panel.
+        val u: Dp = maxWidth / 20
+        Column(Modifier.padding(u * 1.6f)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                rememberVectorPainter(Icons.Monogram),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(c.accentInk),
+                modifier = Modifier.height(u * 1.4f).aspectRatio(Icons.MARK_ASPECT),
+            )
+            Spacer(Modifier.width(u * 0.6f))
+            Box(Modifier.width(u * 5f).height(u * 0.8f).clip(CircleShape).background(c.text))
+          }
+          Spacer(Modifier.height(u))
+          // The player unit: its screen, the groove and the play key.
+          Row(Modifier.fillMaxWidth().raised(RoundedCornerShape(u * 1.4f), u * 0.45f, colors = c).padding(u * 0.7f), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(u * 5.4f).sunken(RoundedCornerShape(u * 0.9f), u * 0.3f, colors = c)) {
+              Box(Modifier.align(Alignment.BottomCenter).padding(u * 0.7f).fillMaxWidth().height(u * 0.45f).clip(CircleShape).background(c.shade)) {
+                Box(Modifier.fillMaxWidth(0.45f).height(u * 0.45f).clip(CircleShape).background(c.accentInk))
+              }
+            }
+            Box(Modifier.padding(start = u * 0.9f, end = u * 0.2f).size(u * 3.2f).raised(CircleShape, u * 0.25f, accent = true, colors = c))
+          }
+          Spacer(Modifier.height(u * 0.9f))
+          // Its source keys, the first one in and lit.
+          Row(horizontalArrangement = Arrangement.spacedBy(u * 0.8f)) {
+            repeat(4) { i ->
+              val key = RoundedCornerShape(u * 0.7f)
+              Box(Modifier.weight(1f).height(u * 2f).then(if (i == 0) Modifier.sunken(key, u * 0.25f, colors = c) else Modifier.raised(key, u * 0.3f, colors = c)), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(u * 1.2f).height(u * 0.4f).clip(CircleShape).background(if (i == 0) c.accentInk else c.text2))
+              }
+            }
+          }
         }
-        Spacer(Modifier.height(u * 1.2f))
-        Row(horizontalArrangement = Arrangement.spacedBy(u * 0.8f)) {
-          MiniCard(c.surfaceHigh, c.accent, progress = 0.45f, u = u)
-          MiniCard(c.surfaceHigh, c.accent, progress = 0f, u = u)
-        }
-        Spacer(Modifier.height(u * 0.7f))
-        Box(Modifier.width(u * 6f).height(u * 0.6f).clip(CircleShape).background(c.text2.copy(alpha = 0.7f)))
-      }
-      // The dock, with its current tab in the accent.
-      Row(
-          Modifier.align(Alignment.BottomCenter)
-              .padding(bottom = u * 1.1f)
-              .clip(CircleShape)
-              .background(c.surface)
-              .border(1.dp, c.hairline, CircleShape)
-              .padding(u * 0.35f),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(u * 0.5f),
-      ) {
-        Box(Modifier.width(u * 3.4f).height(u * 1.4f).clip(CircleShape).background(c.accent))
-        repeat(3) { Box(Modifier.padding(horizontal = u * 0.25f).size(u * 0.7f).clip(CircleShape).background(c.text2)) }
       }
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Text(theme.label, style = type.title, modifier = Modifier.padding(horizontal = 4.dp))
-    Text(if (selected) "In use" else theme.blurb, style = type.meta, maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp))
-  }
-}
-
-@Composable
-private fun MiniCard(fill: Color, accent: Color, progress: Float, u: Dp) {
-  Box(Modifier.width(u * 7.6f).aspectRatio(16f / 9f).clip(RoundedCornerShape(u * 0.5f)).background(fill)) {
-    if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(u * 0.3f).background(accent))
+    Text(if (selected) "In use" else theme.blurb, style = type.meta, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
   }
 }
 
@@ -492,7 +474,7 @@ private fun KeyEditor(
     if (status == null || editing) {
       DwellField(draft, label, { draft = it.trim() }, password = true)
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dims.gap), verticalArrangement = Arrangement.spacedBy(dims.gap)) {
       if (status == null || editing) {
         ActionButton("Save key", {
           onSave(draft)

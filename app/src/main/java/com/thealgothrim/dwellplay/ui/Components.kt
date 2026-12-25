@@ -1,5 +1,6 @@
 package com.thealgothrim.dwellplay.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,18 +24,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,7 +81,7 @@ fun Wordmark(modifier: Modifier = Modifier) {
     Image(
         rememberVectorPainter(Icons.Monogram),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(Palette.Accent),
+        colorFilter = ColorFilter.tint(Palette.AccentInk),
         modifier = Modifier.height(markHeight).aspectRatio(Icons.MARK_ASPECT),
     )
     Spacer(Modifier.width(markHeight * 0.42f))
@@ -119,7 +114,7 @@ fun artworkModel(v: Video): Any? = v.artworkUrl ?: (v.ref as? MediaRef.Content)?
 @Composable
 fun Artwork(video: Video, modifier: Modifier = Modifier, crop: Boolean = true) {
   val dims = LocalDims.current
-  Box(modifier.clip(RoundedCornerShape(dims.corner)).background(Palette.SurfaceHigh), contentAlignment = Alignment.Center) {
+  Box(modifier.clip(RoundedCornerShape(dims.corner)).background(Palette.Well), contentAlignment = Alignment.Center) {
     Icon(video.type.icon(), contentDescription = null, tint = Palette.Text3, modifier = Modifier.size(dims.iconLarge))
     AsyncImage(
         model = artworkModel(video),
@@ -130,7 +125,7 @@ fun Artwork(video: Video, modifier: Modifier = Modifier, crop: Boolean = true) {
   }
 }
 
-/** A video card: art, progress, title, where it's from. */
+/** A video card: the picture set into a raised frame that sinks under a press, then its title and where it's from. */
 @Composable
 fun MediaCard(
     video: Video,
@@ -142,15 +137,16 @@ fun MediaCard(
 ) {
   val dims = LocalDims.current
   val type = LocalType.current
+  val interaction = remember { MutableInteractionSource() }
+  val frame = RoundedCornerShape(dims.corner + FrameEdge)
   Column(
       modifier
           .then(if (width != null) Modifier.width(width) else Modifier)
-          .focusRing(RoundedCornerShape(dims.corner))
-          .clip(RoundedCornerShape(dims.corner))
-          .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Remove, change artwork and more", role = Role.Button)
+          .focusRing(frame)
+          .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Remove, change artwork and more", role = Role.Button)
           .semantics { contentDescription = "${video.title}, ${video.type.label()}" }
   ) {
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+    Box(Modifier.fillMaxWidth().key(frame, interaction).padding(FrameEdge).aspectRatio(16f / 9f)) {
       Artwork(video, Modifier.fillMaxSize())
       if (video.isFolder) {
         Icon(Icons.Folder, null, tint = Palette.Text, modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(dims.icon))
@@ -159,59 +155,27 @@ fun MediaCard(
         Text(
             formatClock(it),
             style = type.small.copy(color = Palette.Text),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Palette.Scrim, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (progress != null) 18.dp else 8.dp).background(Palette.Scrim, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
         )
       }
       if (progress != null) {
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Palette.Scrim)) {
-          Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(Palette.Accent))
+        // A groove with the watched part filled, clear of the picture's rounded corners.
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 8.dp).fillMaxWidth().height(5.dp).clip(CircleShape).background(Palette.Scrim)) {
+          Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(5.dp).background(Palette.AccentInk, CircleShape))
         }
       }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(video.title, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Spacer(Modifier.height(12.dp))
+    Text(video.title, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       Icon(video.type.icon(), null, tint = Palette.Text3, modifier = Modifier.size(dims.iconSmall).padding(end = 4.dp))
       Text(video.subtitle ?: video.type.label(), style = type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
 
-@Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-  val type = LocalType.current
-  Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(title, style = type.heading, modifier = Modifier.weight(1f).semantics { heading() })
-    action?.invoke()
-  }
-}
-
-/** A titled, horizontally scrolling row of cards. */
-@Composable
-fun CardRow(
-    title: String,
-    videos: List<Video>,
-    progressOf: (Video) -> Float?,
-    onOpen: (Video, List<Video>) -> Unit,
-    onLongClick: ((Video) -> Unit)? = null,
-    action: (@Composable () -> Unit)? = null,
-) {
-  if (videos.isEmpty()) return
-  val dims = LocalDims.current
-  val state = rememberLazyListState()
-  // A title arriving at the front (the one just watched, in Continue watching) comes into view. The
-  // list keeps the old first card in place by default, which left the new one cut off on the left.
-  val first = videos.first().id
-  LaunchedEffect(first) { if (state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
-  Column {
-    SectionHeader(title, Modifier.gutters(), action)
-    Spacer(Modifier.height(dims.gap / 2))
-    // Rows start clear of the car rail but scroll underneath its glass.
-    LazyRow(state = state, contentPadding = PaddingValues(start = gutterStart(), end = dims.gutter), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
-      items(videos, key = { it.id }) { v -> MediaCard(v, progressOf(v), onClick = { onOpen(v, videos) }, onLongClick = onLongClick?.let { { it(v) } }) }
-    }
-  }
-}
+/** How much of the raised frame shows around a card's picture. */
+private val FrameEdge = 5.dp
 
 /** A button with a label, at least the car's 76dp touch target in a car. */
 @Composable
@@ -225,16 +189,18 @@ fun ActionButton(
 ) {
   val dims = LocalDims.current
   val type = LocalType.current
-  val bg = if (primary) Palette.Accent else Palette.SurfaceHigh
+  val interaction = remember { MutableInteractionSource() }
+  val shape = RoundedCornerShape(dims.touch / 2)
   val fg = if (primary) Palette.OnAccent else Palette.Text
   Row(
       modifier
           .defaultMinSize(minHeight = dims.touch)
-          .focusRing(RoundedCornerShape(dims.touch / 2))
-          .clip(RoundedCornerShape(dims.touch / 2))
-          .background(if (enabled) bg else Palette.Surface)
-          .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-          .padding(horizontal = dims.gap),
+          .focusRing(shape)
+          // Switched off, it lies flush with the surface: nothing there to push.
+          .then(if (enabled) Modifier.key(shape, interaction, accent = primary) else Modifier.border(1.dp, Palette.Hairline, shape))
+          .clip(shape)
+          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+          .padding(horizontal = dims.gap + 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
   ) {
@@ -246,7 +212,11 @@ fun ActionButton(
   }
 }
 
-/** An icon-only button. Always labelled for TalkBack and rotary focus. */
+/**
+ * An icon-only button. Always labelled for TalkBack and rotary focus. [raised] stands out of the
+ * surface; otherwise the icon lies flush and only its press sinks. The disc is drawn a little inside
+ * the touch target, so neighbouring keys keep their shade without giving up any reach.
+ */
 @Composable
 fun IconAction(
     icon: ImageVector,
@@ -256,27 +226,28 @@ fun IconAction(
     size: Dp = LocalDims.current.touch,
     iconSize: Dp = LocalDims.current.icon,
     tint: Color = Palette.Text,
-    filled: Boolean = false,
+    raised: Boolean = false,
+    /** The one main action, as a raised key in the accent. */
+    primary: Boolean = false,
     enabled: Boolean = true,
-    /** For options that switch on and off: on is an accent disc, a shape and not only a colour. */
+    /** For options that switch on and off: on is an accent key, a shape and not only a colour. */
     on: Boolean = false,
 ) {
+  val interaction = remember { MutableInteractionSource() }
+  val accent = (primary || on) && enabled
   Box(
       modifier
           .size(size)
           .focusRing(CircleShape)
-          .clip(CircleShape)
-          .background(if (filled) Palette.SurfaceTop else Color.Transparent)
-          .then(if (filled) Modifier.border(1.dp, Palette.Hairline, CircleShape) else Modifier)
-          .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
           .semantics { contentDescription = label },
       contentAlignment = Alignment.Center,
   ) {
-    if (on) Box(Modifier.size(minOf(size, iconSize * 1.7f)).background(Palette.Accent, CircleShape))
+    KeyDisc(size, interaction, if (raised || primary || on) 1f else 0f, accent)
     Icon(
         icon,
         contentDescription = null,
-        tint = if (!enabled) Palette.Text3.copy(alpha = 0.45f) else if (on) Palette.OnAccent else tint,
+        tint = if (!enabled) Palette.Text3.copy(alpha = 0.45f) else if (accent) Palette.OnAccent else tint,
         modifier = Modifier.size(iconSize),
     )
   }
@@ -301,9 +272,9 @@ fun MessagePanel(
     val room = maxHeight
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       // Only the words scroll when large text needs more room than there is; the buttons stay in view.
-      Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+      Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (room / LocalDensity.current.fontScale > 120.dp) {
-          Icon(icon, null, tint = iconTint, modifier = Modifier.size(dims.iconLarge * 1.3f))
+          IconSeat(icon, size = dims.iconLarge * 2.4f, tint = iconTint, up = true)
           Spacer(Modifier.height(dims.gap))
         }
         Text(title, style = type.heading, textAlign = TextAlign.Center, modifier = if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Assertive } else Modifier)
@@ -313,9 +284,10 @@ fun MessagePanel(
         }
       }
       FlowRow(
-          Modifier.padding(top = dims.gap).heightIn(max = room / 2).verticalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(dims.gap / 2),
-          verticalArrangement = Arrangement.spacedBy(dims.gap / 2),
+          // The padding inside the scroll keeps the keys' shade from being cut at its edge.
+          Modifier.heightIn(max = room / 2).verticalScroll(rememberScrollState()).padding(vertical = dims.gap, horizontal = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(dims.gap),
+          verticalArrangement = Arrangement.spacedBy(dims.gap),
           content = actions,
       )
     }
@@ -324,16 +296,14 @@ fun MessagePanel(
 
 @Composable
 fun Spinner(modifier: Modifier = Modifier) {
-  CircularProgressIndicator(modifier.size(LocalDims.current.iconLarge), color = Palette.Accent, strokeWidth = 3.dp)
+  CircularProgressIndicator(modifier.semantics { contentDescription = "Loading" }.size(LocalDims.current.iconLarge), color = Palette.AccentInk, trackColor = Palette.Well, strokeWidth = 4.dp)
 }
 
-/** A neutral surface block (no coloured strips: accent goes on content, not on boxes). */
-fun Modifier.panel(corner: Dp): Modifier =
-    this.clip(RoundedCornerShape(corner)).background(Palette.Surface).border(1.dp, Palette.Hairline, RoundedCornerShape(corner))
-
-/** Chrome floats above content. The dark tint stays readable without a live backdrop blur. */
-fun Modifier.chrome(corner: Dp = 24.dp): Modifier =
-    this.clip(RoundedCornerShape(corner)).background(Palette.Glass).border(1.dp, Palette.Hairline, RoundedCornerShape(corner))
+/** The disc under an icon button: pressed in, flush or raised. */
+@Composable
+fun KeyDisc(size: Dp, interaction: MutableInteractionSource, rest: Float, accent: Boolean) {
+  Box(Modifier.size(size - 8.dp).key(CircleShape, interaction, rest, depth = if (size > 80.dp) 6.dp else 4.dp, accent = accent))
+}
 
 /**
  * Shows which control a keyboard, remote or car knob is on: a light ring with a dark line inside it,

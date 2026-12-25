@@ -891,7 +891,7 @@ class PlayerHub(
     val network = e.errorCode in 2000..2999
     return when {
       format && d?.canAskServerToConvert == true ->
-          Problem("This car can't play this format", "Your server can convert it as it plays.", canConvert = true)
+          Problem("This format can't play here", "Your server can convert it as it plays.", canConvert = true)
       format -> Problem("This format can't play here", "This device can't decode it. Another version of the video may work.")
       e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> Problem("The live stream moved on", "Try again to jump back to live.")
       network -> Problem("The video stopped loading", "Check the connection or the link.")

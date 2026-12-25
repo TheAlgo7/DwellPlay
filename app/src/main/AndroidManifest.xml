@@ -61,10 +61,12 @@
           One activity for the phone, Android Auto's car screen and Android Automotive OS. It never
           declares distractionOptimized: on a car, the system hides it while driving (that is the
           point). configChanges keeps the player and the YouTube embed alive across rotations and
-          car screen resizes.
+          car screen resizes. singleTask: a share from the YouTube app comes to the DwellPlay that is
+          already open; without it Android opened another copy for every share.
         -->
         <activity
             android:name=".DwellActivity"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:resizeableActivity="true"
@@ -87,14 +89,74 @@
 
         <!--
           The home screen entry, one per theme so the icon matches the look picked in Settings.
-          ui/theme/Themes.kt enables one and disables the other when the app leaves the screen.
-          The Crimson one keeps the name the activity itself had up to 0.3.1, so home screen
+          ui/theme/Themes.kt enables one and disables the others when the app leaves the screen.
+          The default one keeps the name the activity itself had up to 0.3.1, so home screen
           shortcuts made then still find it after the update.
         -->
         <activity-alias
             android:name=".MainActivity"
             android:enabled="true"
             android:exported="true"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherIce"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_ice"
+            android:roundIcon="@mipmap/ic_launcher_ice"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherTitanium"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_titanium"
+            android:roundIcon="@mipmap/ic_launcher_titanium"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherAmber"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_amber"
+            android:roundIcon="@mipmap/ic_launcher_amber"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherViolet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_violet"
+            android:roundIcon="@mipmap/ic_launcher_violet"
+            android:targetActivity=".DwellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCrimson"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_crimson"
+            android:roundIcon="@mipmap/ic_launcher_crimson"
             android:targetActivity=".DwellActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

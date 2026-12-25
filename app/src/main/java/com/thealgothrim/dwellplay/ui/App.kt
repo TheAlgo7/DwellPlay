@@ -1,21 +1,24 @@
 package com.thealgothrim.dwellplay.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.car.app.connection.CarConnection
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,13 +28,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -40,11 +40,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,21 +55,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.thealgothrim.dwellplay.AppGraph
 import com.thealgothrim.dwellplay.car.CarScreens
 import com.thealgothrim.dwellplay.core.model.SourceType
@@ -89,22 +80,22 @@ import com.thealgothrim.dwellplay.ui.theme.isCar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-enum class Tab(val label: String, val icon: ImageVector) {
-  HOME("Home", Icons.Home),
-  LIBRARY("Library", Icons.Library),
-  SEARCH("Search", Icons.Search),
-  SOURCES("Sources", Icons.Server),
-  SETTINGS("Settings", Icons.Settings),
+/** The deck is the app; the other two open over it and close with Back. */
+enum class Tab {
+  HOME,
+  FIND,
+  SETTINGS,
 }
 
-private val PrimaryTabs = listOf(Tab.HOME, Tab.LIBRARY, Tab.SEARCH, Tab.SOURCES)
-
-/** A Jellyfin folder being browsed in the library. */
+/** A Jellyfin folder being browsed on the deck. */
 data class BrowseTarget(val sourceId: String, val parentId: String?, val title: String)
 
 sealed interface AppDialog {
   data object AddYouTube : AppDialog
   data object AddStream : AppDialog
+
+  /** Everything that can be added, from the last source key. */
+  data object AddSource : AppDialog
   data class Jellyfin(val address: String? = null) : AppDialog
   data class Manage(val video: Video) : AppDialog
 
@@ -112,13 +103,15 @@ sealed interface AppDialog {
   data class Confirm(val title: String, val body: String, val action: String, val onConfirm: () -> Unit) : AppDialog
 }
 
-/** Where the user is: four primary destinations, settings, a player and a drill-down. */
+/** Where the user is: the deck, find or settings, with the player over them and a drill-down on the deck. */
 class AppNav {
   var tab by mutableStateOf(Tab.HOME)
   var playerOpen by mutableStateOf(false)
   var librarySource by mutableStateOf<String?>(null)
   val browse = mutableStateListOf<BrowseTarget>()
   var dialog by mutableStateOf<AppDialog?>(null)
+  /** Kept here so opening a result and coming back finds the search as it was. */
+  val search = SearchState()
 }
 
 /** One-line messages shown at the bottom ("Added to DwellPlay"). */
@@ -154,7 +147,7 @@ fun DwellApp(screen: Screen, restricted: Boolean, nav: AppNav) {
         AppActions(
             open = { video, queue ->
               if (video.isFolder && video.type == SourceType.JELLYFIN) {
-                nav.tab = Tab.LIBRARY
+                nav.tab = Tab.HOME
                 nav.librarySource = video.sourceId
                 val id = (video.ref as? com.thealgothrim.dwellplay.core.model.MediaRef.Jellyfin)?.itemId
                 nav.browse.add(BrowseTarget(video.sourceId, id, video.title))
@@ -195,7 +188,7 @@ fun DwellApp(screen: Screen, restricted: Boolean, nav: AppNav) {
         leavePlayer()
         nav.playerOpen = false
       }
-      nav.tab == Tab.LIBRARY && nav.browse.isNotEmpty() -> nav.browse.removeAt(nav.browse.lastIndex)
+      nav.tab == Tab.HOME && nav.browse.isNotEmpty() -> nav.browse.removeAt(nav.browse.lastIndex)
       else -> nav.tab = Tab.HOME
     }
   }
@@ -210,64 +203,39 @@ fun DwellApp(screen: Screen, restricted: Boolean, nav: AppNav) {
               else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).windowInsetsPadding(WindowInsets.ime)
           )
   ) {
-    // A portrait car needs its width for content. Only a roomy landscape window gets the rail.
-    // Short windows also use the dock, so the pinned Settings action never squeezes a tab's target.
-    val roomForRail = maxHeight >= if (screen.isCar) 360.dp else 240.dp
-    val wide = roomForRail && if (screen.isCar) maxWidth >= 840.dp && maxWidth > maxHeight
+    // Landscape windows with room for it get the unit on the left and its sources on the right.
+    val tall = maxHeight >= if (screen.isCar) 360.dp else 240.dp
+    val wide = tall && if (screen.isCar) maxWidth >= 700.dp && maxWidth > maxHeight
         else maxWidth >= 840.dp || (maxWidth > maxHeight && maxWidth >= 600.dp)
     val current = now
-    val shortCar = screen.isCar && maxHeight < 560.dp && maxWidth >= 600.dp
     val density = LocalDensity.current
     val corners = LocalHostCorners.current
-    // Height of whatever floats at the bottom (mini player, dock), so lists can scroll clear of it.
+    // Height of whatever floats at the bottom (the slot, the mini player), so lists can scroll clear of it.
     var chromeHeight by remember { mutableStateOf(0.dp) }
     if (nav.playerOpen && current != null) {
       PlayerScreen(screen = screen, wide = wide, onClose = leavePlayer, actions = actions, pictureOnCar = pictureOnCar)
     } else {
-      val backdrop = rememberBackdrop()
-      val railInset = if (wide) RailMargin + LocalDims.current.touch + RailPadding * 2 else 0.dp
-      CompositionLocalProvider(LocalChromeInsets provides ChromeInsets(start = railInset, bottom = chromeHeight)) {
-        // The navigation floats over this, and its glass bends what scrolls underneath.
-        Column(Modifier.fillMaxSize().backdropSource(backdrop).background(Palette.Canvas)) {
+      // The deck is the player already, so the slab shows only on the other pages.
+      val slab = current != null && nav.tab != Tab.HOME
+      val slot = !wide && nav.tab == Tab.HOME
+      CompositionLocalProvider(LocalChromeInsets provides ChromeInsets(bottom = chromeHeight)) {
+        Column(Modifier.fillMaxSize()) {
           // On compact projected windows, reserve both host corners for every browsing screen.
-          // Home puts its header in that band itself (HomeHeader).
-          if (!wide && nav.tab != Tab.HOME) Spacer(Modifier.height(corners.height))
-          Box(Modifier.weight(1f)) { TabContent(nav, screen, actions, railNavigation = wide) }
+          // The deck puts its header in that band itself.
+          if (nav.tab != Tab.HOME) Spacer(Modifier.height(corners.height))
+          Box(Modifier.weight(1f)) { Pages(nav, screen, actions, wide) }
         }
       }
-      if (wide) {
-        // Android Auto puts its own back arrow in the top-left corner: the rail stays below it.
-        Box(
-            Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(start = RailMargin, top = corners.height + 12.dp, bottom = 12.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-          NavRail(nav, backdrop)
-        }
-      }
+      if (slab || slot) ChromeFade(chromeHeight)
       Column(
-          Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = railInset)
+          Modifier.align(Alignment.BottomCenter).fillMaxWidth()
               .onSizeChanged { chromeHeight = with(density) { it.height.toDp() } }
               .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
           horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        // A short car screen (7-inch head units) can't spare two rows for the mini player and the
-        // dock: they share one, the dock on the driver's left of the bar and the film beside it.
-        val oneRow = shortCar && !wide && current != null && !WindowInsets.isImeVisible
-        if (oneRow) {
-          Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dock(nav, backdrop)
-            MiniPlayer(backdrop, onOpen = { nav.playerOpen = true }, modifier = Modifier.weight(1f))
-          }
-        } else {
-          if (current != null) {
-            MiniPlayer(backdrop, onOpen = { nav.playerOpen = true })
-            Spacer(Modifier.height(10.dp))
-          }
-          // The dock steps aside while typing, so search results keep the room above the keyboard.
-          if (!wide && !WindowInsets.isImeVisible) Dock(nav, backdrop)
-        }
-        Spacer(Modifier.height(if (wide) 16.dp else 14.dp))
+        if (slab) MiniPlayer(onOpen = { nav.playerOpen = true })
+        if (slot) FindSlot(actions, Modifier.padding(top = 14.dp).padding(horizontal = LocalDims.current.gutter).widthIn(max = 640.dp))
+        if (slab || slot) Spacer(Modifier.height(14.dp))
       }
     }
 
@@ -294,111 +262,57 @@ class AppActions(
     val goTo: (Tab) -> Unit,
 )
 
+/** The deck, and the two pages that open over it. Each keeps its place while another is up. */
 @Composable
-private fun TabContent(nav: AppNav, screen: Screen, actions: AppActions, railNavigation: Boolean) {
-  when (nav.tab) {
-    Tab.HOME -> HomeScreen(screen, nav, actions, railNavigation)
-    Tab.LIBRARY -> LibraryScreen(nav, actions)
-    Tab.SEARCH -> SearchScreen(actions)
-    Tab.SOURCES -> SourcesScreen(actions)
-    Tab.SETTINGS -> SettingsScreen(screen, actions, onBack = if (railNavigation) null else ({ nav.tab = Tab.HOME }))
-  }
-}
-
-private val RailMargin = 16.dp
-private val RailPadding = 8.dp
-
-/** WearWise's label slide: 240ms on its own curve, the label trailing the pill by 40ms. */
-private val Glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-
-/**
- * Wide windows (the Curvv's panel, landscape phones): the dock turned on its side. A glass capsule
- * of icon tabs beside the content, the current one a crimson disc, Settings below a hairline.
- */
-@Composable
-private fun NavRail(nav: AppNav, backdrop: Backdrop) {
-  val dims = LocalDims.current
-  Glass(backdrop, corner = 999.dp) {
-    Column(
-        Modifier.padding(RailPadding).verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      for (tab in PrimaryTabs) RailItem(tab, selected = nav.tab == tab) { nav.tab = tab }
-      Box(Modifier.padding(vertical = 4.dp).width(dims.touch / 2).height(1.dp).background(Palette.Hairline))
-      RailItem(Tab.SETTINGS, selected = nav.tab == Tab.SETTINGS) { nav.tab = Tab.SETTINGS }
+private fun Pages(nav: AppNav, screen: Screen, actions: AppActions, wide: Boolean) {
+  val kept = rememberSaveableStateHolder()
+  AnimatedContent(nav.tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(110)) }, label = "page") { page ->
+    kept.SaveableStateProvider(page.name) {
+      val back = { nav.tab = Tab.HOME }
+      when (page) {
+        Tab.HOME -> DeckScreen(screen, nav, actions, wide)
+        Tab.FIND -> FindScreen(nav.search, actions, back)
+        Tab.SETTINGS -> SettingsScreen(screen, actions, back)
+      }
     }
   }
 }
 
+/**
+ * Content sinks into the canvas before it reaches the slot, so it always lies on plain material:
+ * raised shapes over a moving picture lose their shade, and text on them its contrast.
+ */
 @Composable
-private fun RailItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
-  val dims = LocalDims.current
-  val fill by animateColorAsState(if (selected) Palette.Accent else Color.Transparent, tween(220, easing = Glide), label = "rail fill")
-  val tint by animateColorAsState(if (selected) Palette.OnAccent else Palette.Text2, tween(200), label = "rail tint")
-  Box(
-      Modifier.size(dims.touch).focusRing(CircleShape).clip(CircleShape).background(fill)
-          .clickable(role = Role.Tab, onClick = onClick)
-          .semantics { this.selected = selected },
-      contentAlignment = Alignment.Center,
-  ) {
-    Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(dims.icon))
-  }
+private fun BoxScope.ChromeFade(bottom: Dp) {
+  val canvas = Palette.Canvas
+  Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom + 28.dp).background(Brush.verticalGradient(0f to canvas.copy(alpha = 0f), 0.34f to canvas.copy(alpha = 0.94f), 0.5f to canvas)))
 }
 
 /**
- * The dock from WearWise, Go, Vandana and Dueline: a compact glass pill of icon tabs, sized to its
- * contents, where the current tab opens into a crimson pill with its name.
+ * The unit's one slot: words to look for or a link to play go in here. With the Settings key beside
+ * it, this is all the navigation there is. On a phone it lies where the thumb is.
  */
 @Composable
-private fun Dock(nav: AppNav, backdrop: Backdrop) {
-  Glass(backdrop, corner = 999.dp, modifier = Modifier.padding(horizontal = 8.dp)) {
-    // An unusually narrow window scrolls the tabs rather than shrinking their targets.
-    Row(
-        Modifier.padding(6.dp).horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      for (tab in PrimaryTabs) DockItem(tab, selected = nav.tab == tab) { nav.tab = tab }
-    }
-  }
-}
-
-@Composable
-private fun DockItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
+fun FindSlot(actions: AppActions, modifier: Modifier = Modifier, height: Dp = LocalDims.current.touch + 6.dp) {
   val dims = LocalDims.current
   val type = LocalType.current
-  val car = LocalScreen.current.isCar
-  val fill by animateColorAsState(if (selected) Palette.Accent else Color.Transparent, tween(220, easing = Glide), label = "dock fill")
-  val tint by animateColorAsState(if (selected) Palette.OnAccent else Palette.Text2, tween(200), label = "dock tint")
-  Row(
-      Modifier.height(dims.touch).defaultMinSize(minWidth = dims.touch).focusRing(CircleShape).clip(CircleShape).background(fill)
-          .clickable(role = Role.Tab, onClick = onClick)
-          .semantics { this.selected = selected }
-          .padding(horizontal = if (car) 22.dp else 13.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.Center,
-  ) {
-    // The visible name speaks for the current tab; the others are named by their icon.
-    Icon(tab.icon, contentDescription = if (selected) null else tab.label, tint = tint, modifier = Modifier.size(dims.icon))
-    AnimatedVisibility(
-        selected,
-        enter = expandHorizontally(tween(240, 40, Glide), expandFrom = Alignment.Start) + fadeIn(tween(160, 60)),
-        exit = shrinkHorizontally(tween(200, easing = Glide), shrinkTowards = Alignment.Start) + fadeOut(tween(120)),
+  Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.weight(1f).heightIn(min = height).focusRing(CircleShape).sunken(CircleShape, 5.dp).clip(CircleShape)
+            .clickable(role = Role.Button) { actions.goTo(Tab.FIND) }
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(
-          tab.label,
-          style = (if (car) type.button else type.button.copy(fontSize = 14.sp)).copy(color = Palette.OnAccent, fontWeight = FontWeight.SemiBold),
-          maxLines = 1,
-          modifier = Modifier.padding(start = if (car) 10.dp else 8.dp),
-      )
+      Icon(Icons.Search, null, tint = Palette.AccentInk, modifier = Modifier.size(dims.icon))
+      Text("Search or paste a link", style = type.body.copy(color = Palette.Text2), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
     }
+    IconAction(Icons.Settings, "Settings", onClick = { actions.goTo(Tab.SETTINGS) }, modifier = Modifier.padding(start = 14.dp), size = height, raised = true)
   }
 }
 
-/** What's playing, a glass bar above the dock, when the player screen is closed. */
+/** What's playing, a raised slab at the foot of the page, when the player screen is closed. */
 @Composable
-private fun MiniPlayer(backdrop: Backdrop, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
   val hub = AppGraph.hub
   val dims = LocalDims.current
   val type = LocalType.current
@@ -406,9 +320,11 @@ private fun MiniPlayer(backdrop: Backdrop, onOpen: () -> Unit, modifier: Modifie
   val ui by hub.ui.collectAsState()
   val np = now ?: return
   val car = LocalScreen.current.isCar
-  Glass(backdrop, corner = dims.sheetCorner, modifier = modifier.padding(horizontal = dims.gutter).widthIn(max = if (car) 760.dp else 560.dp).fillMaxWidth()) {
+  val slab = RoundedCornerShape(dims.sheetCorner)
+  val interaction = remember { MutableInteractionSource() }
+  Box(modifier.padding(horizontal = dims.gutter).widthIn(max = if (car) 760.dp else 560.dp).fillMaxWidth().raised(slab, depth = 7.dp)) {
     Row(
-        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.sheetCorner)).clip(RoundedCornerShape(dims.sheetCorner)).clickable(onClickLabel = "Open the player", role = Role.Button, onClick = onOpen).padding(8.dp),
+        Modifier.fillMaxWidth().focusRing(slab).clickable(interactionSource = interaction, indication = null, onClickLabel = "Open the player", role = Role.Button, onClick = onOpen).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Artwork(np.video, Modifier.height(dims.touch - 4.dp).aspectRatio(16f / 9f))
@@ -421,9 +337,9 @@ private fun MiniPlayer(backdrop: Backdrop, onOpen: () -> Unit, modifier: Modifie
               ui.playing -> "Playing · ${formatClock(ui.positionMs)}"
               else -> "Paused · ${formatClock(ui.positionMs)}"
             }
-        Text(status, style = type.meta, maxLines = 1)
+        Text(status, style = type.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
-      if (!np.isYouTube) IconAction(if (ui.playing) Icons.Pause else Icons.Play, if (ui.playing) "Pause" else "Play", onClick = { hub.togglePlay() })
+      if (!np.isYouTube) IconAction(if (ui.playing) Icons.Pause else Icons.Play, if (ui.playing) "Pause" else "Play", onClick = { hub.togglePlay() }, raised = true)
       IconAction(Icons.Close, "Stop and close", onClick = { hub.close() }, tint = Palette.Text2)
     }
   }
@@ -434,9 +350,11 @@ private fun MessageBar(modifier: Modifier, visible: Boolean) {
   val type = LocalType.current
   val dims = LocalDims.current
   var message by remember { mutableStateOf<String?>(null) }
+  // What the bar says while it fades out: the message itself is gone by then.
+  var words by remember { mutableStateOf("") }
   val showMessages by rememberUpdatedState(visible)
   // Keep collecting while a YouTube player is shown, but discard rather than defer those toasts.
-  LaunchedEffect(Unit) { AppMessages.flow.collect { message = it.takeIf { showMessages } } }
+  LaunchedEffect(Unit) { AppMessages.flow.collect { said -> message = said.takeIf { showMessages }?.also { words = it } } }
   LaunchedEffect(visible) { if (!visible) message = null }
   // Longer when the phone's accessibility settings ask for more time to read.
   val readingTime = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(3_500, containsText = true) ?: 3_500
@@ -450,9 +368,9 @@ private fun MessageBar(modifier: Modifier, visible: Boolean) {
   if (!visible) return
   AnimatedVisibility(message != null, modifier, enter = fadeIn(), exit = fadeOut()) {
     Text(
-        message.orEmpty(),
+        words,
         style = type.body,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = dims.gutter).panel(dims.sheetCorner).background(Palette.SurfaceTop).padding(horizontal = dims.gap, vertical = 14.dp),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = dims.gutter).panel(dims.sheetCorner).padding(horizontal = dims.gap + 4.dp, vertical = 14.dp),
     )
   }
 }
@@ -467,7 +385,7 @@ private fun DrivingCover() {
   val ui by hub.ui.collectAsState()
   Box(Modifier.fillMaxSize().background(Palette.Canvas).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(Icons.Car, null, tint = Palette.Text2, modifier = Modifier.size(dims.iconLarge * 1.5f))
+      IconSeat(Icons.Car, size = dims.iconLarge * 2.4f, tint = Palette.Text2, up = true)
       Spacer(Modifier.height(dims.gap))
       Text("Video is paused while driving", style = type.hero)
       Spacer(Modifier.height(8.dp))

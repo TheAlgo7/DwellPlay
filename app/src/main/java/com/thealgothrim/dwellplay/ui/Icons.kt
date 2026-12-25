@@ -2,97 +2,90 @@ package com.thealgothrim.dwellplay.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** The few icons the app uses, from Material Icons (Apache 2.0) path data, so no icon library ships. */
+/**
+ * DwellPlay's own icons: round-ended strokes on a 24 grid, solid where they mean "play". Drawn for the
+ * soft surfaces they sit on, so there are no sharp corners. Colour comes from the tint.
+ */
 object Icons {
-  private fun icon(name: String, vararg paths: String): ImageVector =
+  /** [lines] are stroked, [solids] filled with their corners rounded by a stroke of [round]. */
+  private fun icon(name: String, lines: String = "", solids: String = "", weight: Float = 2f, round: Float = 1.6f, dots: String = ""): ImageVector =
       ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
-          .apply { paths.forEach { addPath(pathData = addPathNodes(it), fill = SolidColor(Color.White)) } }
+          .apply {
+            val ink = SolidColor(Color.White)
+            fun stroke(d: String, w: Float, filled: Boolean) {
+              if (d.isNotEmpty())
+                  addPath(addPathNodes(d), fill = if (filled) ink else null, stroke = ink, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+            }
+            stroke(solids, round, true)
+            stroke(lines, weight, false)
+            stroke(dots, 2.6f, false)
+          }
           .build()
 
-  val Play = icon("play", "M8,5v14l11,-7z")
-  val Pause = icon("pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")
-  val Next = icon("next", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
-  val Previous = icon("previous", "M6,6h2v12H6zm3.5,6l8.5,6V6z")
-  val Replay = icon("replay", "M12,5V1L7,6l5,5V7c3.31,0 6,2.69 6,6s-2.69,6 -6,6 -6,-2.69 -6,-6H4c0,4.42 3.58,8 8,8s8,-3.58 8,-8 -3.58,-8 -8,-8z")
-  val Forward = icon("forward", "M12,5V1l5,5 -5,5V7c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6h2c0,4.42 -3.58,8 -8,8s-8,-3.58 -8,-8 3.58,-8 8,-8z")
-  val Back = icon("back", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
-  val Close = icon("close", "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
-  val Search =
-      icon(
-          "search",
-          "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z",
-      )
-  val Home = icon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
-  val Settings =
-      icon(
-          "settings",
-          "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z",
-      )
-  val Library =
-      icon(
-          "library",
-          "M4,6H2v14c0,1.1 0.9,2 2,2h14v-2H4V6zM20,2H8c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM12,14.5v-9l6,4.5 -6,4.5z",
-      )
-  val Phone = icon("phone", "M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14z")
-  val Folder = icon("folder", "M10,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8l-2,-2z")
-  val Link =
-      icon(
-          "link",
-          "M3.9,12c0,-1.71 1.39,-3.1 3.1,-3.1h4V7H7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h4v-1.9H7c-1.71,0 -3.1,-1.39 -3.1,-3.1zM8,13h8v-2H8v2zM17,7h-4v1.9h4c1.71,0 3.1,1.39 3.1,3.1s-1.39,3.1 -3.1,3.1h-4V17h4c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5z",
-      )
+  /** A rounded rectangle as path data. */
+  private fun box(x: Float, y: Float, w: Float, h: Float, r: Float): String =
+      "M${x + r},${y}h${w - 2 * r}a$r,$r 0 0,1 $r,${r}v${h - 2 * r}a$r,$r 0 0,1 -$r,${r}h-${w - 2 * r}a$r,$r 0 0,1 -$r,-${r}v-${h - 2 * r}a$r,$r 0 0,1 $r,-${r}z"
+
+  private fun ring(r: Float) = "M${12 - r},12a$r,$r 0 1,0 ${2 * r},0a$r,$r 0 1,0 -${2 * r},0z"
+
+  private const val SPEAKER = "M4.5,9.7h2.8L11.3,6.4v11.2l-4,-3.3H4.5z"
+
+  val Play = icon("play", solids = "M8.6,6.6v10.8l9,-5.4z", round = 3f)
+  val Pause = icon("pause", lines = "M8.6,7v10M15.4,7v10", weight = 4f)
+  val Next = icon("next", lines = "M18,7v10", solids = "M6.8,7.6v8.8l7,-4.4z", weight = 2.6f, round = 2.4f)
+  val Previous = icon("previous", lines = "M6,7v10", solids = "M17.2,7.6v8.8l-7,-4.4z", weight = 2.6f, round = 2.4f)
+  val Replay = icon("replay", lines = "M12,5.5a7.5,7.5 0 1,1 -7.5,7.5M14.3,2.7L11.5,5.5l2.8,2.8", weight = 1.9f)
+  val Forward = icon("forward", lines = "M12,5.5a7.5,7.5 0 1,0 7.5,7.5M9.7,2.7l2.8,2.8l-2.8,2.8", weight = 1.9f)
+  val Back = icon("back", lines = "M19,12H5.5M11.2,6.2L5.4,12l5.8,5.8", weight = 2.2f)
+  val Close = icon("close", lines = "M6.8,6.8l10.4,10.4M17.2,6.8L6.8,17.2", weight = 2.2f)
+  val Search = icon("search", lines = "M4.5,10.5a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM15.1,15.1l4.6,4.6", weight = 2.2f)
+  /** The player unit: a screen over its groove and key. */
+  val Deck = icon("deck", lines = box(4f, 3.5f, 16f, 10f, 2.8f) + "M4.5,18.5h7", dots = "M18,18.5h0.01M18,18.5h0.01")
+
+  /** Two sliders, the same grooves and knobs the app is made of. */
+  val Settings = icon("settings", lines = "M4,8h7.4M16.6,8H20M4,16h3.4M12.6,16H20M11.4,8a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0zM7.4,16a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z")
+  val Library = icon("library", lines = box(7f, 3.5f, 13.5f, 12.5f, 3f) + "M3.5,8.5V17a3.5,3.5 0 0,0 3.5,3.5h8.5", solids = "M12.6,7.9v3.7l3,-1.85z")
+  val Phone = icon("phone", lines = box(6.8f, 3f, 10.4f, 18f, 2.8f) + "M11,17.8h2")
+  val Folder =
+      icon("folder", lines = "M3.5,16.5V7A2.5,2.5 0 0,1 6,4.5h3.1a2,2 0 0,1 1.5,0.7L12,6.8h6A2.5,2.5 0 0,1 20.5,9.3v7.2A2.5,2.5 0 0,1 18,19H6A2.5,2.5 0 0,1 3.5,16.5z")
+  val Link = icon("link", lines = "M10,8H7.5a4,4 0 0,0 0,8H10M14,8h2.5a4,4 0 0,1 0,8H14M9,12h6")
+
   /** YouTube is named in words next to this; the icon itself stays generic. */
-  val Embed = icon("embed", "M20,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.9 21.1,4 20,4zM9.5,16.5v-9l7,4.5L9.5,16.5z")
-  val Server =
+  val Embed = icon("embed", lines = box(3f, 5f, 18f, 14f, 4f), solids = "M10.5,9.8v4.4l3.6,-2.2z")
+  val Server = icon("server", lines = box(4f, 4f, 16f, 6.5f, 2.2f) + box(4f, 13.5f, 16f, 6.5f, 2.2f), dots = "M8,7.25h0.01M8,16.75h0.01")
+  val Captions = icon("captions", lines = box(3f, 5f, 18f, 14f, 3.6f) + "M10.4,10.6a2,2 0 1,0 0,2.8M16.9,10.6a2,2 0 1,0 0,2.8", weight = 1.8f)
+  val Language = icon("language", lines = ring(8.5f) + "M3.8,12h16.4M12,3.5c-4.6,4.8 -4.6,12.2 0,17c4.6,-4.8 4.6,-12.2 0,-17z", weight = 1.8f)
+  val Sound = icon("sound", lines = "M14.8,9.4a3.8,3.8 0 0,1 0,5.2M17.5,6.8a7.6,7.6 0 0,1 0,10.4", solids = SPEAKER)
+  val Muted = icon("muted", lines = "M15.6,9.8l4.4,4.4M20,9.8l-4.4,4.4", solids = SPEAKER)
+  val Fit =
       icon(
-          "server",
-          "M20,13H4c-0.55,0 -1,0.45 -1,1v6c0,0.55 0.45,1 1,1h16c0.55,0 1,-0.45 1,-1v-6c0,-0.55 -0.45,-1 -1,-1zM7,19c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM20,3H4c-0.55,0 -1,0.45 -1,1v6c0,0.55 0.45,1 1,1h16c0.55,0 1,-0.45 1,-1V4c0,-0.55 -0.45,-1 -1,-1zM7,9c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",
+          "fit",
+          lines = "M3.5,8.5V7A2.5,2.5 0 0,1 6,4.5h1.5M16.5,4.5H18A2.5,2.5 0 0,1 20.5,7v1.5M20.5,15.5V17a2.5,2.5 0 0,1 -2.5,2.5h-1.5M7.5,19.5H6A2.5,2.5 0 0,1 3.5,17v-1.5",
+          solids = box(8.2f, 9f, 7.6f, 6f, 1f),
       )
-  val Captions =
-      icon(
-          "captions",
-          "M19,4H5c-1.11,0 -2,0.9 -2,2v12c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM11,11H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1zM18,11h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-3c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1z",
-      )
-  val Language = icon("language", "M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z")
-  val Sound = icon("sound", "M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z")
-  val Muted = icon("muted", "M16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v2.21l2.45,2.45c0.03,-0.2 0.05,-0.41 0.05,-0.63zM19,12c0,0.94 -0.2,1.82 -0.54,2.64l1.51,1.51C20.63,14.91 21,13.5 21,12c0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM4.27,3L3,4.27 7.73,9H3v6h4l5,5v-6.73l4.25,4.25c-0.67,0.52 -1.42,0.93 -2.25,1.18v2.06c1.38,-0.31 2.63,-0.95 3.69,-1.81L19.73,21 21,19.73l-9,-9L4.27,3zM12,4L9.91,6.09 12,8.18V4z")
-  val Fit = icon("fit", "M17,4h3c1.1,0 2,0.9 2,2v2h-2V6h-3V4zM4,8V6h3V4H4C2.9,4 2,4.9 2,6v2H4zM20,16v2h-3v2h3c1.1,0 2,-0.9 2,-2v-2H20zM7,18H4v-2H2v2c0,1.1 0.9,2 2,2h3V18zM18,8H6v8h12V8z")
-  val Theater = icon("theater", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z")
-  val TheaterExit = icon("theater_exit", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,8V5h-2v5h5V8h-3z")
-  val Add = icon("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
-  val Check = icon("check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
-  val Error =
-      icon(
-          "error",
-          "M11,15h2v2h-2zM11,7h2v6h-2zM11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8z",
-      )
-  val Parked = icon("parked", "M13,3H6v18h4v-6h3c3.31,0 6,-2.69 6,-6s-2.69,-6 -6,-6zM13.2,11H10V7h3.2c1.1,0 2,0.9 2,2s-0.9,2 -2,2z")
+  val Theater = icon("theater", lines = "M9,5H7A2,2 0 0,0 5,7v2M15,5h2a2,2 0 0,1 2,2v2M19,15v2a2,2 0 0,1 -2,2h-2M9,19H7a2,2 0 0,1 -2,-2v-2", weight = 2.2f)
+  val TheaterExit = icon("theater_exit", lines = "M9,5v2a2,2 0 0,1 -2,2H5M15,5v2a2,2 0 0,0 2,2h2M19,15h-2a2,2 0 0,0 -2,2v2M9,19v-2a2,2 0 0,0 -2,-2H5", weight = 2.2f)
+  val Add = icon("add", lines = "M12,5.5v13M5.5,12h13", weight = 2.4f)
+  val Error = icon("error", lines = ring(8.5f) + "M12,7.8v4.8", dots = "M12,16h0.01")
+  val Info = icon("info", lines = ring(8.5f) + "M12,11.4v4.8", dots = "M12,8h0.01")
+  val Parked = icon("parked", lines = "M8.4,19V5.4h4.7a4.2,4.2 0 0,1 0,8.4H8.4", weight = 2.8f)
   val Car =
       icon(
           "car",
-          "M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,13 6.5,13s1.5,0.67 1.5,1.5S7.33,16 6.5,16zM17.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM5,11l1.5,-4.5h11L19,11H5z",
+          lines = "M5.2,11l1.3,-4A2.6,2.6 0 0,1 9,5.2h6A2.6,2.6 0 0,1 17.5,7l1.3,4" + box(3.5f, 11f, 17f, 6.5f, 2.2f) + "M6.5,17.8v1.7M17.5,17.8v1.7",
+          dots = "M7.4,14.25h0.01M16.6,14.25h0.01",
       )
-  val Refresh =
-      icon(
-          "refresh",
-          "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z",
-      )
-  val Delete = icon("delete", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")
-  val MusicVideo =
-      icon(
-          "music_video",
-          "M21,3H3C1.89,3 1,3.89 1,5v14c0,1.1 0.89,2 2,2h18c1.1,0 2,-0.9 2,-2V5c0,-1.11 -0.9,-2 -2,-2zM21,19H3V5h18v14zM8,15c0,-1.66 1.34,-3 3,-3 0.35,0 0.69,0.07 1,0.18V6h5v2h-3v7.03c-0.02,1.64 -1.35,2.97 -3,2.97 -1.66,0 -3,-1.34 -3,-3z",
-      )
-  val Queue = icon("queue", "M19,9H2v2h17V9zM19,5H2v2h17V5zM2,15h13v-2H2V15zM17,13v6l5,-3L17,13z")
-  val Info =
-      icon(
-          "info",
-          "M11,7h2v2h-2zM11,11h2v6h-2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z",
-      )
-  val Open = icon("open", "M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z")
+  val Refresh = icon("refresh", lines = "M19.5,12a7.5,7.5 0 1,1 -2.2,-5.3l1,1M18.6,3.6v4.3h-4.3")
+  val Delete =
+      icon("delete", lines = "M4.5,7h15M9.2,7V5.7A1.7,1.7 0 0,1 10.9,4h2.2a1.7,1.7 0 0,1 1.7,1.7V7M6.4,7l0.7,10.6A2.2,2.2 0 0,0 9.3,19.7h5.4a2.2,2.2 0 0,0 2.2,-2.1L17.6,7")
+  val Queue = icon("queue", lines = "M4,6.8h16M4,12h8.5M4,17.2h8.5", solids = "M16.6,12.9v4.2l3.4,-2.1z")
+  val Open = icon("open", lines = "M11,5.5H7.2A2.7,2.7 0 0,0 4.5,8.2v8.6a2.7,2.7 0 0,0 2.7,2.7h8.6a2.7,2.7 0 0,0 2.7,-2.7V13M14.5,4.5h5v5M19.2,4.8L11.5,12.5")
 
   /** Width over height of the DwellPlay mark. */
   const val MARK_ASPECT = 1.4674f

@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  *   adb shell am broadcast $R -a seek --el ms 60000                          (jump to a position)
  *   adb shell am broadcast $R -a disconnect                                   (drop the player service connection, to test recovery)
  *   adb shell am broadcast $R -a clip --es text "https://youtu.be/..."          (put text on the clipboard)
- *   adb shell am broadcast $R -a theme --es name DOOM                         (CRIMSON or DOOM)
+ *   adb shell am broadcast $R -a theme --es name DOOM                         (any AppTheme name)
  *   adb shell am broadcast $R -a resume | toggle | close | convert | state
  */
 class DebugReceiver : BroadcastReceiver() {

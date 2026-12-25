@@ -1,6 +1,7 @@
 package com.thealgothrim.dwellplay.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,8 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -62,7 +61,7 @@ fun TracksDialog(onDismiss: () -> Unit) {
               ui.textTracks.map { t -> Triple(t.label, prefs.captions && t.selected) { hub.selectText(t.key) } }
       Column(
           Modifier.widthIn(max = if (sideBySide) 1100.dp else 640.dp).fillMaxWidth().heightIn(max = maxHeight)
-              .panel(dims.sheetCorner).padding(dims.gap),
+              .panel(dims.sheetCorner).padding(dims.gap + 6.dp),
       ) {
         Row(Modifier.fillMaxWidth().padding(bottom = dims.gap / 2), verticalAlignment = Alignment.CenterVertically) {
           Text(
@@ -77,7 +76,7 @@ fun TracksDialog(onDismiss: () -> Unit) {
           ActionButton("Done", onDismiss, primary = true)
         }
         if (sideBySide) {
-          Row(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+          Row(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text("Audio", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2, bottom = 2.dp))
               ui.audioTracks.forEach { t -> Choice(t.label, t.selected) { hub.selectAudio(t.key) } }
@@ -93,7 +92,7 @@ fun TracksDialog(onDismiss: () -> Unit) {
             }
           }
         } else {
-          Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (ui.audioTracks.isNotEmpty()) {
               Text("Audio", style = type.meta, modifier = Modifier.semantics { heading() }.padding(start = dims.gap / 2))
               ui.audioTracks.forEach { t -> Choice(t.label, t.selected) { hub.selectAudio(t.key) } }
@@ -112,15 +111,15 @@ fun TracksDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+  val interaction = remember { MutableInteractionSource() }
   val dims = LocalDims.current
   val type = LocalType.current
   Row(
       Modifier.fillMaxWidth().heightIn(min = dims.touch)
           .focusRing(RoundedCornerShape(dims.corner))
-          .clip(RoundedCornerShape(dims.corner))
-          .background(if (selected) Palette.Accent else Color.Transparent)
-          .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-          .padding(horizontal = dims.gap / 2),
+          .key(RoundedCornerShape(dims.corner), interaction, rest = if (selected) 1f else 0f, depth = 3.dp, accent = selected)
+          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick)
+          .padding(horizontal = dims.gap),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(label, style = type.body.copy(color = if (selected) Palette.OnAccent else Palette.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
