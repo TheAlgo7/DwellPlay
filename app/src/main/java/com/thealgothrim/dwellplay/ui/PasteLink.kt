@@ -192,7 +192,7 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier, whenIdle: B
                     BarState.ADDED -> "Play ${added?.title.orEmpty()}"
                     else -> "Paste a link"
                   },
-              onClick = onTap,
+              onClick = felt(onTap),
           )
           .padding(start = if (state == BarState.ADDED) 8.dp else dims.gap + 4.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
       verticalAlignment = Alignment.CenterVertically,

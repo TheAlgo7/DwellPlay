@@ -77,10 +77,10 @@ fun Modifier.relief(shape: Shape, depth: Dp = 5.dp, accent: Boolean = false, col
       .dropShadow(shape) {
         val up = level().coerceIn(0f, 1f)
         color = c().light
-        radius = depth.toPx() * 1.8f
-        offset = Offset(-depth.toPx(), -depth.toPx()) * (0.8f * up)
-        // Light bleeding out from under a coloured key would grey its edge.
-        alpha = up * if (accent) 0.6f else 1f
+        radius = depth.toPx()
+        offset = Offset(-depth.toPx(), -depth.toPx()) * (0.45f * up)
+        // Kept short and faint: a wide one reads as a glow around the key, not as light on it.
+        alpha = up * if (accent) 0.2f else 0.5f
       }
       .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -112,7 +112,7 @@ fun Modifier.relief(shape: Shape, depth: Dp = 5.dp, accent: Boolean = false, col
         color = c().light
         radius = depth.toPx() * 1.2f
         offset = Offset(-depth.toPx(), -depth.toPx()) * 0.45f
-        alpha = down * if (accent) 0f else 0.9f
+        alpha = down * if (accent) 0f else 0.5f
       }
 }
 

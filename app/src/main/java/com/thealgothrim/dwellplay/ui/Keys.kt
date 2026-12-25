@@ -40,9 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,9 +87,9 @@ fun LatchKey(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit,
           .then(
               // Said for what it is: one of a set, on or off, or simply a button.
               when (role) {
-                Role.Tab -> Modifier.selectable(selected = on, interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
-                Role.Switch -> Modifier.toggleable(value = on, interactionSource = interaction, indication = null, enabled = enabled, role = role, onValueChange = { onClick() })
-                else -> Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
+                Role.Tab -> Modifier.selectable(selected = on, interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = felt(onClick))
+                Role.Switch -> Modifier.toggleable(value = on, interactionSource = interaction, indication = null, enabled = enabled, role = role, onValueChange = feltSwitch { onClick() })
+                else -> Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = felt(onClick))
               }
           )
           .then(if (say != null) Modifier.semantics { contentDescription = say } else Modifier)
@@ -143,7 +141,7 @@ fun Lamp(on: Boolean, modifier: Modifier = Modifier, width: Dp = 18.dp) {
   Box(
       modifier.width(width).height(4.dp).drawBehind {
         val r = size.height / 2
-        if (on) drawLine(Palette.AccentInk.copy(alpha = 0.28f), Offset(r, r), Offset(size.width - r, r), size.height * 3f, StrokeCap.Round)
+        if (on) drawLine(Palette.AccentInk.copy(alpha = 0.10f), Offset(r, r), Offset(size.width - r, r), size.height * 2f, StrokeCap.Round)
         drawLine(if (on) Palette.AccentInk else Palette.Shade, Offset(r, r), Offset(size.width - r, r), size.height, StrokeCap.Round)
       }
   )
@@ -162,7 +160,7 @@ fun JogWheel(size: Dp, perTurnMs: Long, enabled: Boolean, onTurn: (Long) -> Unit
   val turn by rememberUpdatedState(onTurn)
   val letGo by rememberUpdatedState(onLetGo)
   val per by rememberUpdatedState(perTurnMs)
-  val haptics = LocalHapticFeedback.current
+  val feel = rememberFeel()
   Box(
       modifier.size(size).raised(CircleShape, depth = 8.dp).pointerInput(enabled) {
         if (!enabled) return@pointerInput
@@ -195,7 +193,7 @@ fun JogWheel(size: Dp, perTurnMs: Long, enabled: Boolean, onTurn: (Long) -> Unit
               val click = (turned / CLICK).toInt()
               if (click != clicks) {
                 clicks = click
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                feel?.notch()
               }
             }
           } finally {

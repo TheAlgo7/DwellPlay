@@ -23,7 +23,8 @@ Never crop or draw over the live YouTube player.
 
 `ui/Neumorph.kt` draws every surface, from one light at the top left:
 
-- **Raised**: can be pressed, or holds something up. **Sunken**: holds something, or is switched on. **Flush**: quiet until pressed. A press pushes a key in.
+- **Raised**: can be pressed, or holds something up. **Sunken**: holds something, or is switched on. **Flush**: quiet until pressed. A press pushes a key in, and on the phone it is felt (`ui/Touch.kt`): one short tick, with on and off told apart, and its own switch in Settings > Playback. Never from the car screen, where only the phone in a pocket would buzz.
+- The light side stays short and faint, and a lamp barely blooms. Wider or brighter, it reads as a glow around the key.
 - The canvas is a mid dark, about 25% lightness in OKLCH terms, on purpose. On near-black a shadow has nowhere to go and the relief disappears.
 - Relief alone never marks an edge that matters: fields have an outline of at least 3:1, and what is chosen also changes colour or lights a lamp.
 - Pictures lie on plain material. Nothing raised floats over artwork except the full screen bar, which has its own solid slab.
