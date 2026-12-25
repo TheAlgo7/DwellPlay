@@ -1,13 +1,22 @@
 package com.thealgothrim.dwellplay.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.thealgothrim.dwellplay.core.films.FilmChoice
 import coil3.compose.AsyncImage
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -70,15 +79,71 @@ fun DialogHost(dialog: AppDialog, onDismiss: () -> Unit, actions: AppActions) {
             .fillMaxWidth()
             .panel(dims.sheetCorner)
             .verticalScroll(rememberScrollState())
-            .padding(dims.gap),
+            .padding(dims.gap + 6.dp),
         verticalArrangement = Arrangement.spacedBy(dims.gap / 2),
     ) {
       when (dialog) {
         AppDialog.AddYouTube -> AddLink(youtube = true, onDismiss)
         AppDialog.AddStream -> AddLink(youtube = false, onDismiss)
+        AppDialog.AddSource -> AddSource(onDismiss, actions)
         is AppDialog.Jellyfin -> JellyfinSignIn(dialog.address, onDismiss)
         is AppDialog.Manage -> Manage(dialog.video, onDismiss, actions)
+        is AppDialog.Confirm -> Confirm(dialog, onDismiss)
       }
+    }
+  }
+}
+
+@Composable
+private fun Confirm(d: AppDialog.Confirm, onDismiss: () -> Unit) {
+  val type = LocalType.current
+  Text(d.title, style = type.heading, modifier = Modifier.semantics { heading() })
+  Text(d.body, style = type.body.copy(color = Palette.Text2))
+  ButtonRow {
+    ActionButton("Cancel", onDismiss)
+    ActionButton(d.action, {
+      onDismiss()
+      d.onConfirm()
+    }, primary = true)
+  }
+}
+
+/** The Add key: what can go in, each one press away. */
+@Composable
+private fun AddSource(onDismiss: () -> Unit, actions: AppActions) {
+  val type = LocalType.current
+  val dims = LocalDims.current
+  Text("Add to DwellPlay", style = type.heading, modifier = Modifier.semantics { heading() })
+  Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(dims.gap)) {
+    AddRow(Icons.Embed, "YouTube link", "A video or a whole playlist") { actions.dialog(AppDialog.AddYouTube) }
+    AddRow(Icons.Link, "Stream or file link", "HLS, DASH or a video file you own") { actions.dialog(AppDialog.AddStream) }
+    AddRow(Icons.Folder, "Folder or USB drive", "Only the folder you pick is read") {
+      onDismiss()
+      actions.pickFolder()
+    }
+    AddRow(Icons.Server, "Jellyfin server", "Your own films, shows and music videos") { actions.dialog(AppDialog.Jellyfin()) }
+  }
+  Text("Netflix, Prime Video and other subscriptions only play in their own apps.", style = type.meta)
+  ButtonRow { ActionButton("Close", onDismiss) }
+}
+
+@Composable
+private fun AddRow(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
+  val type = LocalType.current
+  val dims = LocalDims.current
+  val interaction = remember { MutableInteractionSource() }
+  val shape = RoundedCornerShape(dims.corner + 4.dp)
+  Row(
+      Modifier.fillMaxWidth().focusRing(shape).key(shape, interaction, depth = 4.dp)
+          .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+          .heightIn(min = dims.touch + 16.dp).padding(horizontal = dims.gap, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    IconSeat(icon)
+    Spacer(Modifier.padding(start = dims.gap))
+    Column(Modifier.weight(1f)) {
+      Text(title, style = type.title)
+      Text(body, style = type.meta)
     }
   }
 }
@@ -114,7 +179,7 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
     }
   }
 
-  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading)
+  Text(if (youtube) "Add a YouTube video or playlist" else "Add a stream or file link", style = type.heading, modifier = Modifier.semantics { heading() })
   Text(
       if (youtube) "Paste a youtube.com or youtu.be link. Next time, share it from the YouTube app instead: tap Share, then DwellPlay."
       else "An HLS (.m3u8), DASH (.mpd) or video file link that you own or have rights to.",
@@ -130,7 +195,7 @@ private fun AddLink(youtube: Boolean, onDismiss: () -> Unit) {
       onImeAction = if (youtube) add else null,
   )
   if (!youtube) DwellField(name, "Name (optional)", { name = it }, imeAction = ImeAction.Go, onImeAction = add)
-  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
+  error?.let { Text(it, style = type.body.copy(color = Palette.Error), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
   ButtonRow {
     // Replaces what is in the box rather than adding to it, and keeps just the link from shared text.
     ActionButton("Paste", { (clipboardLink(context) ?: clipboardText(context))?.let { url = it; error = null } })
@@ -150,22 +215,23 @@ private fun JellyfinSignIn(address: String?, onDismiss: () -> Unit) {
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
 
-  Text("Connect a Jellyfin server", style = type.heading)
+  Text("Connect a Jellyfin server", style = type.heading, modifier = Modifier.semantics { heading() })
   Text("The address you open Jellyfin with, like 192.168.1.20:8096 or jellyfin.example.com. The sign-in is stored encrypted on ${com.thealgothrim.dwellplay.car.Device.here}.", style = type.meta)
   DwellField(server, "Server address", { server = it; error = null }, keyboardType = KeyboardType.Uri)
   DwellField(user, "User name", { user = it; error = null })
   DwellField(password, "Password", { password = it; error = null }, password = true)
-  error?.let { Text(it, style = type.body.copy(color = Palette.Error)) }
+  error?.let { Text(it, style = type.body.copy(color = Palette.Error), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
   Text(
       "Try Jellyfin's public demo server",
       style = type.body.copy(color = Palette.Text),
       modifier =
-          Modifier.clickable(role = Role.Button) {
+          Modifier.focusRing(RoundedCornerShape(dims.corner)).clickable(role = Role.Button) {
                 server = "https://demo.jellyfin.org/stable"
                 user = "demo"
                 password = ""
               }
-              .padding(vertical = 12.dp),
+              .heightIn(min = dims.touch)
+              .wrapContentHeight(),
   )
   ButtonRow {
     ActionButton("Cancel", onDismiss)
@@ -245,25 +311,38 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
   var results by remember { mutableStateOf<List<FilmChoice>>(emptyList()) }
   var clip by remember { mutableStateOf(video.title.contains(" - ")) }
   var busy by remember { mutableStateOf(false) }
+  // What the list is doing, in words: silence looked the same whether it was slow, empty or offline.
+  var note by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(query) {
+    results = emptyList()
+    note = null
     if (query.length < 2) return@LaunchedEffect
+    note = "Searching"
     kotlinx.coroutines.delay(350)
-    results = runCatching { AppGraph.filmCatalog.search(query) }.getOrDefault(emptyList())
+    try {
+      results = AppGraph.filmCatalog.search(query)
+      note = if (results.isEmpty()) "No film called \"$query\". Try a shorter name." else null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      note = "Couldn't reach TMDB. Check the connection."
+    }
   }
-  Text("Which film is this?", style = type.heading)
+  Text("Which film is this?", style = type.heading, modifier = Modifier.semantics { heading() })
   Text(video.title, style = type.meta, maxLines = 2)
   DwellField(query, "Search films", { query = it })
   Row(
-      Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { clip = !clip }.padding(vertical = 6.dp),
+      Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner)).toggleable(value = clip, role = Role.Switch) { clip = it },
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(if (clip) Icons.Check else Icons.Add, null, tint = if (clip) Palette.Accent else Palette.Text2, modifier = Modifier.size(dims.icon))
-    Spacer(Modifier.padding(start = 8.dp))
-    Text("Part of this film (keep the video's own name)", style = type.body)
+    Text("Part of this film (keep the video's own name)", style = type.body, modifier = Modifier.weight(1f))
+    Spacer(Modifier.padding(start = dims.gap))
+    StatePill(clip)
   }
+  note?.let { Text(it, style = type.body.copy(color = Palette.Text2), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
   results.forEach { f ->
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button) {
+        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.corner)).clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button) {
           busy = true
           scope.launch {
             val art = runCatching { AppGraph.filmCatalog.artFor(f, clip) }.getOrNull()
@@ -302,9 +381,9 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
 private fun ButtonRow(content: @Composable FlowRowScope.() -> Unit) {
   val dims = LocalDims.current
   FlowRow(
-      Modifier.fillMaxWidth().padding(top = 8.dp),
-      horizontalArrangement = Arrangement.spacedBy(dims.gap / 2, Alignment.End),
-      verticalArrangement = Arrangement.spacedBy(dims.gap / 2),
+      Modifier.fillMaxWidth().padding(top = 12.dp),
+      horizontalArrangement = Arrangement.spacedBy(dims.gap, Alignment.End),
+      verticalArrangement = Arrangement.spacedBy(dims.gap),
       content = content,
   )
 }
@@ -322,23 +401,28 @@ fun DwellField(
 ) {
   val type = LocalType.current
   val dims = LocalDims.current
-  OutlinedTextField(
-      value = value,
-      onValueChange = onChange,
-      modifier = modifier.fillMaxWidth(),
-      textStyle = type.body,
-      singleLine = true,
-      label = { Text(label, style = type.meta) },
-      visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-      keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, autoCorrectEnabled = false, imeAction = imeAction),
-      keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() ?: defaultKeyboardAction(imeAction) }),
-      shape = RoundedCornerShape(dims.corner),
-      colors =
-          OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = Palette.Accent,
-              unfocusedBorderColor = Palette.Hairline,
-              focusedLabelColor = Palette.Text,
-              cursorColor = Palette.Accent,
-          ),
-  )
+  Column(modifier.fillMaxWidth()) {
+    Text(label, style = type.meta, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp).clearAndSetSemantics {})
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().sunken(RoundedCornerShape(dims.corner)).semantics { contentDescription = label },
+        textStyle = type.body,
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, autoCorrectEnabled = false, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() ?: defaultKeyboardAction(imeAction) }),
+        shape = RoundedCornerShape(dims.corner),
+        colors = wellFieldColors(),
+    )
+  }
 }
+
+/** A text field pressed into the surface. The outline is what makes it findable; the shade is only depth. */
+@Composable
+fun wellFieldColors(): TextFieldColors =
+    OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Palette.AccentInk,
+        unfocusedBorderColor = Palette.Edge,
+        cursorColor = Palette.AccentInk,
+    )

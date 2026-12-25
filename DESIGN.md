@@ -1,53 +1,54 @@
-# DwellPlay Dark Cinema
+# DwellPlay: one player unit
 
-## Direction and scope
+## Direction
 
-Approved in the conversation on 1 October 2026: refine Home, Player and navigation in the existing native Compose app; retain four primary destinations with Settings elsewhere, neutral transport controls, crimson progress/selection, restrained translucent chrome, artwork atmosphere, and an explicit parked Resume action.
+Decided on 25 December 2026, with 0.5.0. It replaces Dark Cinema and its liquid glass, which didn't suit the app. DwellPlay is drawn and works as a piece of hardware: one soft graphite material, keys that stand out of it, grooves and screens pressed into it. The look only earns its place because the app works that way too, so nothing here is a flat page with shadows added.
 
-This is a refinement of the existing information architecture. The supplied direction and current phone/DHU screenshots resolve the visual lane, so image-generation probes and alternate north-star concepts are skipped. Use actual emulator renders to judge geometry, controls and realistic states.
+Someone picks a film on a phone, or settles into a parked car in a dim cabin, and the interface must not compete with the picture.
 
-## Scene
+## How it works
 
-A person chooses a film on a phone or settles into a parked Curvv, often in a dim cabin, then watches without bright interface chrome competing with the picture.
+**The deck is the app.** There is no tab bar, no library page and no page for managing sources.
 
-## Color strategy
+- **The unit.** A screen, a progress groove and one large play key. The screen shows what is playing, or was last. Swipe it to go through what was being watched; the key carries on. Pressing the screen opens the player.
+- **Source keys.** YouTube, Phone, Links and each folder or server, as keys that latch like a car stereo's: one is always in, with its lamp lit, and its videos are listed below. The last key adds a link, a folder or a server. The key left in is remembered. On a short car screen (a 7-inch one) the search slot moves up between Android Auto's corners and the keys become one row that slides, fading at its ends.
+- **The slot.** "Search or paste a link" is one place for both. On a phone it lies at the foot, where the thumb is, with the Settings key beside it. Find and Settings open over the deck and close with Back. What is playing shows there as a slab.
+- **Wide windows.** The unit stays put on the left; the slot, the keys and the list are on the right.
 
-Restrained: near-black graphite layers with crimson occupying a small share of the interface. Compose stores sRGB tokens; the supplied hex palette is authoritative. Use perceptual lightness when adjusting layers rather than increasing saturation.
+**The player.** Title, seek groove, then the jog wheel with play in its middle. Turning the wheel moves through the film: a full turn is a twenty-fourth of its length, never under 30 seconds or over 5 minutes, with a soft tick every 12 degrees. The groove follows while the finger is down, and the film moves when it lifts. Previous, next and the two skips stand around the wheel. Under it, keys that latch: Mute, Captions, Fill. A key that only does something (Full screen, Add) has no lamp. The same console is the phone's remote while the picture is in the car. Screen readers and rotary knobs use the groove and the skip keys, which do the same job as the wheel.
 
-| Role | Color |
-| --- | --- |
-| Canvas | #08090B |
-| Raised canvas | #101115 |
-| Surface | #17181C |
-| High surface | #222329 |
-| Top surface | #2D2E35 |
-| Primary text | #F2F2F2 |
-| Secondary text | #A9ABB2 |
-| Crimson | #C9183C |
-| Text on crimson | #F2F2F2 |
-| Hairline | near-white at 9% |
+Never crop or draw over the live YouTube player.
 
-Crimson marks progress, primary deliberate actions and selected state. Navigation labels and transport icons remain neutral. Translucent surfaces use a dark base around 90% opacity with a quiet border; no live backdrop blur is required. Artwork atmosphere uses a cached small thumbnail and a separate softened layer, not frame-by-frame video analysis.
+## Material
 
-## Typography and geometry
+`ui/Neumorph.kt` draws every surface, from one light at the top left:
 
-Use the Android system sans family with clear scale and weight changes. Retain car headings 32sp, titles 28sp, and readable labels at 24sp. Phone hierarchy may increase the player title without inflating all controls. Respect font scale.
+- **Raised**: can be pressed, or holds something up. **Sunken**: holds something, or is switched on. **Flush**: quiet until pressed. A press pushes a key in.
+- The canvas is a mid dark, about 25% lightness in OKLCH terms, on purpose. On near-black a shadow has nowhere to go and the relief disappears.
+- Relief alone never marks an edge that matters: fields have an outline of at least 3:1, and what is chosen also changes colour or lights a lamp.
+- Pictures lie on plain material. Nothing raised floats over artwork except the full screen bar, which has its own solid slab.
+- Icons are one rounded stroke set with a soft shade; dark icons on an accent key catch light on their lower edge instead.
 
-Phone targets remain at least 48dp, car targets at least 76dp. The car main transport target is 88dp. Keep automotive spacing generous; reduce decoration rather than shrinking targets.
+## Colour
 
-## Navigation and Home
+Champagne Gold is the default. DwellPlay doesn't carry The Algothrim's crimson as its own colour; it is one of the choices. Settings > Look offers Champagne Gold #C9AD7F, Ice Blue #8ABCE8, Titanium Silver #D1D5DB, Warm Amber #E8A65D, Electric Violet #A78BFA, Crimson and Doom. Each theme's graphite is tinted a little towards its accent. The choice changes the phone, the car, the splash and the home screen icon.
 
-Home, Library, Search and Sources form the primary navigation. Settings is a secondary action in a phone header and a car rail footer. Navigation follows the sibling apps' dock; see the 0.2.0 additions below. Shelves retain bare 16:9 artwork with thin crimson watch progress, title and subdued source metadata.
+`tools/icon/themes.py` holds the seven accents, works out every other colour, checks the contrast (text 4.5:1 or better, field edges 3:1) and writes the launcher icons and splash marks. Change colours there, then paste its `--kotlin` output into `Theme.kt`.
 
-## Player
+The accent is for intent only: progress, what is on, the primary key. Never small text.
 
-Phone portrait: a dominant but uncropped video stage, metadata and progress within a connected control surface, neutral transport controls, and an expandable queue. Panoramic windows: video at left, connected controls at right, approximately 70/30 when the content and minimum control widths allow it. Narrow and portrait car windows use stacked composition with scrolling rather than an unusably narrow rail.
+## Type and size
 
-Do not crop or draw DwellPlay controls over the live YouTube embed. Keep native fullscreen overlay behavior separate from YouTube's adjacent controls.
+Android's system sans. Car headings 32sp, titles 28sp, labels 24sp. Targets are at least 48dp on a phone and 76dp in a car, where the play key is 88dp. At large font sizes, labels wrap and pages scroll; targets don't shrink.
 
-## Resume and other states
+## Rules that stay
 
-Preserve the wording "Parked. Ready when you are." Show a bounded dark translucent surface over dimmed artwork, saved position and a deliberate Resume action. Native audio may carry on under this state; automatic queue advancement must preserve the Resume requirement. Keep loading, unavailable source, empty queue, long titles and captions paths usable.
+- A setting's state is a word in a pill, On or Off; never a switch or a tick.
+- "Parked. Ready when you are." keeps its wording and its deliberate Resume.
+- Focus is one ring everywhere: 3dp of light with a 2dp dark line inside it (`focusRing`).
+- Clearing history and removing a server, folder or video ask once first.
+- Full screen puts nothing in the top corners, where Android Auto takes the touches.
+- A copied link is offered at the top of the deck. Only the clipboard's description is read until Add is pressed. The car doesn't show it.
 
 ## Platform invariants
 
@@ -55,32 +56,8 @@ Preserve Android Auto's measured 1.31 density correction, host corner exclusions
 
 ## Motion
 
-Short fades and restrained state transitions, roughly 150–250ms. No continuous animation, bounce or page-load choreography. Use Compose transitions that respect system animation settings.
+Short fades and key travel, 110 to 250ms, no bounce. The wheel moves only under a finger. The system's animation setting is respected.
 
-## Verification
+## Checking
 
-Build personal and store variants, run meaningful safety regressions, inspect phone portrait/landscape, Curvv-sized panoramic and narrower/portrait car layouts, and test navigation/queue/resume state transitions. DHU and actual Curvv checks need a connected phone; record any unavailable checks honestly.
-
-## 0.2.0 additions (3 October 2026)
-
-**Brand.** The mark from the chosen sketch (Desktop\dwellplay\Ideas.png), rebuilt as geometry in tools/icon/mark.py: italic slant 0.4, play angle 28.5 degrees, circular fillets, 99.4% overlap with the sketch. Launcher icon: white mark on crimson lit softly from the top left; debug builds invert it (crimson on near-black). Wordmark: the crimson mark beside "DwellPlay" in the heading style, bold, the mark at 0.86 of the font size.
-
-**Navigation.** Taken from the sibling apps (WearWise Wardrobe, WearWise Go, Vandana, Dueline) rather than invented: a floating pill sized to its tabs, icons only, the current tab a crimson pill that opens to show its name (240ms, cubic-bezier 0.22, 1, 0.36, 1). Wide windows turn it into a vertical capsule beside the content with the current tab as a crimson disc and Settings below a hairline. Content scrolls underneath both.
-
-**Liquid glass.** ui/LiquidGlass.kt. The browsing content is recorded into a graphics layer; each glass surface redraws it through an AGSL bevel shader (15dp bevel, up to 12dp of bend, hardest at the rim), a 5dp blur and a tone (saturation 1.25, brightness 0.82), then the ink tint at 58%, a 1dp rim light, a crimson inner glow and a soft drop shadow. No white glare. Android 12 and older, and Android Automotive OS, get the same surface without the bend at 92%. Measured on the Android Auto head unit: 1 to 3ms of GPU per frame.
-
-**Full screen.** The picture stays clear. Title at the top (Android Auto takes touches in both top corners, so nothing tappable goes there), and one glass bar along the bottom: previous, back 10, play or pause, forward 10, next, the seek line with times either side, picture options, leave full screen. Touches on the bar keep it from fading.
-
-**Seek bar.** The board's: a thin crimson line on a neutral track with a white thumb that grows under a finger.
-
-**Phone as remote.** While Android Auto is connected the phone player shows artwork, "Playing on the car screen" and the controls, never the picture.
-
-## 0.4.0 additions (28 November 2026)
-
-**Two themes.** DepartPlay's look came back into DwellPlay as a choice, after the separate passenger app was retired. Crimson stays the default; Doom is the cloak's green-black (#070C08 canvas) with stained-glass green (#6FCB45) for intent. The green is light, so text and icons on it are the cloak's black (9.6:1), never white. Everything reads colours through `Palette`, which follows one app-wide `ThemeState`, so the phone and the car change together. The mark is drawn white and tinted with the accent. The splash follows the theme on Android 13 and newer. The home screen icon is one of two activity aliases (Crimson keeps the old `.MainActivity` name, so shortcuts survive the update), switched only once no DwellPlay window shows and nothing plays, because the switch removes the task it started. Android Auto's car-screen entry keeps the app icon.
-
-**Settings.** Four tabs (Playback, Look, Online, About), each about one phone screen. A setting's state is a word in a pill, On in the accent or Off in a neutral surface, never a switch or a tick. Named choices (Fit or Fill, 5 or 10 seconds) are a capsule whose chosen segment fills with the accent. The tab bar marks the open tab with a lifted surface instead, keeping the accent for states. Themes are picked from two pictures, each a small DwellPlay drawn in its own colours. API keys show their status and open a field only when asked. Content stops at about 920dp so rows don't stretch across a car panel.
-
-**Library.** Source and folder chips wrap onto another line instead of scrolling sideways off a phone.
-
-**One-tap add.** Home on the phone opens with a bar under the header. It looks at the clipboard's description only (Android's own link classification, Android 12+), which never shows the "pasted from your clipboard" notice: with a link copied it reads "Add the link you copied" with an accent Add, and one tap saves it, like a magnet link. It then shows the video's picture, "Added" and its title, with Play. With nothing usable copied, the tap opens the add box. The add box no longer fills itself from the clipboard: that left the cursor at the start of the link, so pasting again spliced two links together. It opens with the keyboard up and its Paste button replaces the box's text. A car screen doesn't show the bar.
+Real renders, not mock-ups: phone portrait and landscape, 200% text, a 1280x720 and an 800x480 car screen, YouTube beside its controls, the phone as remote, every theme. A pretend car screen on an emulator is described in [docs/testing.md](docs/testing.md).

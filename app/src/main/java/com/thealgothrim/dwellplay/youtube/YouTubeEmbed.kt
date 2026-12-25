@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -19,9 +20,14 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.viewinterop.AndroidView
 import com.thealgothrim.dwellplay.playback.PlayerHub
 
@@ -30,9 +36,15 @@ import com.thealgothrim.dwellplay.playback.PlayerHub
  * forbids overlays); when [request] turns null the player is stopped and destroyed.
  */
 @Composable
-fun YouTubeEmbed(request: PlayerHub.YouTubeRequest?, hub: PlayerHub, modifier: Modifier = Modifier) {
+fun YouTubeEmbed(request: PlayerHub.YouTubeRequest?, hub: PlayerHub, modifier: Modifier = Modifier, onKey: () -> Unit = {}) {
   val context = LocalContext.current
   val player = remember { EmbedPlayer(context, hub) }
+  val focus = LocalFocusManager.current
+  val keyUsed by rememberUpdatedState(onKey)
+  SideEffect {
+    player.onLeave = { direction -> focus.moveFocus(direction) }
+    player.onKey = { keyUsed() }
+  }
   DisposableEffect(player) {
     hub.attachYouTube(player)
     onDispose {
@@ -55,8 +67,27 @@ private class EmbedPlayer(private val context: Context, private val hub: PlayerH
   private val queued = ArrayList<String>()
   private val origin = "https://${context.packageName}"
 
+  /** Moves keyboard focus from YouTube's page to the app's buttons beside it. */
+  var onLeave: (FocusDirection) -> Unit = {}
+  var onKey: () -> Unit = {}
+
   val view: WebView =
-      WebView(context).apply {
+      object : WebView(context) {
+        // YouTube's page keeps Tab for itself and never gives it back, so Tab leaves the page here.
+        // Everything else (space, arrows, enter) still goes to YouTube.
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+          if (event.keyCode != KeyEvent.KEYCODE_TAB) return super.dispatchKeyEvent(event)
+          if (event.action == KeyEvent.ACTION_DOWN) {
+            onKey()
+            onLeave(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+          }
+          return true
+        }
+      }.apply {
+        setOnKeyListener { _, _, _ ->
+          onKey()
+          false
+        }
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(Color.BLACK)
         isFocusable = true
@@ -161,7 +192,7 @@ private class EmbedPlayer(private val context: Context, private val hub: PlayerH
     @JavascriptInterface fun onState(state: Int) = reportToHub { hub.onYouTubeState(state) }
 
     @JavascriptInterface fun onProgress(current: Double, duration: Double, videoId: String, playlistIndex: Int) =
-        reportToHub { hub.onYouTubeProgress(current, duration, playlistIndex) }
+        reportToHub { hub.onYouTubeProgress(current, duration, videoId, playlistIndex) }
 
     @JavascriptInterface fun onError(code: Int) = reportToHub { hub.onYouTubeError(code) }
   }

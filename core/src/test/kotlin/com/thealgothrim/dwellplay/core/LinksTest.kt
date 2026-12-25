@@ -48,6 +48,27 @@ class LinksTest {
   }
 
   @Test
+  fun youtubeLinks_workWithoutHttps() {
+    val id = "aqz-KE-bpKQ"
+    for (text in listOf("youtu.be/$id", "www.youtube.com/watch?v=$id", "youtube.com/shorts/$id", "Watch this: m.youtube.com/watch?v=$id.", "YouTu.be/$id?si=x")) {
+      assertEquals(text, id, (Links.classify(text) as LinkKind.YouTube).link.videoId)
+    }
+    assertTrue(Links.classify("notyoutube.com/watch?v=$id") is LinkKind.Unsupported)
+    assertTrue(Links.classify("me@youtube.com/x") is LinkKind.Unsupported)
+    assertTrue(Links.classify("big buck bunny") is LinkKind.Unsupported)
+  }
+
+  @Test
+  fun youtubeLinks_pastedTwiceInARow_countOnce() {
+    val one = "https://youtu.be/aqz-KE-bpKQ"
+    assertEquals("aqz-KE-bpKQ", (Links.classify(one + one) as LinkKind.YouTube).link.videoId)
+    assertEquals("aqz-KE-bpKQ", (Links.classify("$one?si=abc" + "https://youtu.be/dQw4w9WgXcQ") as LinkKind.YouTube).link.videoId)
+    // A stream link may carry another address inside it, and that must stay whole.
+    val proxied = "https://example.com/play?src=https://cdn.example.com/a.m3u8"
+    assertEquals(proxied, Links.firstUrl(proxied))
+  }
+
+  @Test
   fun youtubeMixes_areNotPlaylists() {
     val link = Links.parseYouTube("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ&start_radio=1")!!
     assertNull(link.playlistId)

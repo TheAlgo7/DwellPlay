@@ -311,4 +311,58 @@ class SafetyTest {
     assertEquals(listOf(Effect.SavePosition, Effect.StopAndUnload), m.on(Event.Dismiss))
     assertEquals(State.Idle, m.state)
   }
+
+  /** A player that reports every command back later, as Android's media session and YouTube both do. */
+  private fun settle(m: SafetyMachine, late: List<Boolean>): Int {
+    val reports = ArrayDeque(late)
+    var handled = 0
+    while (reports.isNotEmpty() && handled < 500) {
+      handled++
+      for (e in m.follow(reports.removeFirst())) {
+        if (e == Effect.Play || e == Effect.ContinueAsAudio) reports.addLast(true)
+        if (e == Effect.Pause) reports.addLast(false)
+      }
+    }
+    return handled
+  }
+
+  @Test
+  fun lateReports_neverAnswerEachOther() {
+    // The next video of a queue: the old one's pause and the new one's play both report late.
+    val m = machine()
+    m.on(Event.Load(ownFile, automatic = true))
+    assertEquals(2, settle(m, listOf(false, true)))
+    assertEquals(State.Watching(ownFile, playing = true), m.state)
+    assertEquals(4, settle(m, listOf(false, true, true, false)))
+    assertEquals(State.Watching(ownFile, playing = false), m.state)
+  }
+
+  @Test
+  fun playedFromOutside_whileDriving_staysWithinTheRules() {
+    val quiet = machine(vehicle = false)
+    quiet.on(Event.Load(ownFile))
+    quiet.on(Event.Hide(HideReason.DRIVING))
+    assertEquals(listOf(Effect.Pause), quiet.follow(true))
+    assertFalse(quiet.playing)
+
+    val tube = machine()
+    tube.on(Event.Load(youtube))
+    tube.on(Event.Hide(HideReason.DRIVING))
+    assertEquals(listOf(Effect.StopAndUnload), tube.follow(true))
+
+    val sound = machine()
+    sound.on(Event.Load(ownFile))
+    sound.on(Event.Hide(HideReason.DRIVING))
+    sound.follow(false)
+    assertNoPicture(sound.follow(true))
+    assertTrue(sound.playing)
+  }
+
+  @Test
+  fun pausedFromOutside_savesThePlace() {
+    val m = machine()
+    m.on(Event.Load(ownFile))
+    assertEquals(listOf(Effect.SavePosition), m.follow(false))
+    assertEquals(emptyList<Effect>(), m.follow(false))
+  }
 }

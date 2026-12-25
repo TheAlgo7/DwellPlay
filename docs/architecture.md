@@ -13,19 +13,19 @@ DwellPlay started from a research report (30 September 2026) that proposed three
 | YouTube needs the Data API. | Only search does. Shared links and playlists work with no key (titles come from YouTube's oEmbed endpoint). Search is switched on by adding a key, and asks only for videos whose owners allow embedding. |
 | A safety gate class. | A pure state machine with every transition unit tested, including the ones the report listed as manual release checks. |
 
-Kept from the report: large car typography and targets, YouTube only through the official player, no Netflix or Prime playback, Jellyfin's direct play or transcode negotiation, and the platform's restriction signal as the only authority on "parked". On 1 October 2026 the Dark Cinema refinement replaced teal with restrained crimson and updated navigation and player composition without splitting the app.
+Kept from the report: large car typography and targets, YouTube only through the official player, no Netflix or Prime playback, Jellyfin's direct play or transcode negotiation, and the platform's restriction signal as the only authority on "parked". On 1 October 2026 the Dark Cinema refinement replaced teal with restrained crimson and updated navigation and player composition without splitting the app. On 25 December 2026 the player unit in [DESIGN.md](../DESIGN.md) replaced that look and its tabs.
 
 ## One app, three screens
 
-`DwellActivity` is the only activity (`MainActivity` and `LauncherDoom` are its two home screen entries, one per theme). `CarScreens.detect` works out where it is:
+`DwellActivity` is the only activity (`MainActivity` and the `Launcher...` aliases are its home screen entries, one per theme). `CarScreens.detect` works out where it is:
 
 - **Phone**: the default display.
 - **Android Auto**: a display other than the phone's while Android Auto is projecting. Android Auto decides when a parked app may be shown and takes the screen away when the car moves.
 - **Android Automotive OS**: a car all the way through. `AutomotiveRestrictions` listens to `CarUxRestrictionsManager` and uses only `isRequiresDistractionOptimization`, as Google's guidance asks.
 
-The layout follows the window, not the device. Four primary destinations (Home, Library, Search and Sources) use an inset rail in roomy landscape windows and a floating dock elsewhere. Settings is a secondary action in Home and the rail footer. Unusually narrow docks scroll horizontally rather than reducing target size. Car screens retain car sizes (76dp targets, an 88dp play button, 24sp readable labels).
+The layout follows the window, not the device. `DeckScreen` is the app: the player unit, the source keys and the chosen source's videos in one page, or side by side in roomy landscape windows. `FindScreen` and `SettingsScreen` open over it. Car screens retain car sizes (76dp targets, an 88dp play button, 24sp readable labels).
 
-The player uses approximately 70/30 video and controls on panoramic windows when minimum widths allow it. Portrait and narrower car windows stack a fixed video stage above independently scrolling controls and an expandable queue. Short windows use full screen, with adjacent controls for YouTube. Artwork atmosphere comes from a cached small still on a separate softened layer; no playing-frame analysis or blur of the controls is required. The graphite/crimson tokens and visual decisions are in [DESIGN.md](../DESIGN.md).
+The player uses approximately 70/30 video and controls on panoramic windows when minimum widths allow it. Portrait and narrower car windows stack a fixed video stage above independently scrolling controls and an expandable queue. Short windows use full screen, with adjacent controls for YouTube. The controls are one `Console` (jog wheel, transport and latching keys in `ui/Keys.kt`), shared by the phone, the car and the phone as remote. Colours and decisions are in [DESIGN.md](../DESIGN.md).
 
 Two adjustments apply only on Android Auto, both found on the head unit (details in [android-auto.md](android-auto.md)): the layout is computed at the head unit's own density rather than the 1.31 times denser one Android Auto hands a parked app, and nothing tappable sits in the two top corners where Android Auto draws its own back and Exit buttons.
 
@@ -97,6 +97,7 @@ Following YouTube's required minimum functionality:
 - It plays only while visible. Closing the player screen, leaving the app or driving stops and unloads it.
 - A layout remount requests the hub's current position, playlist index, captions and play/pause intent, rather than replaying the original load. The hub rejects stale or restricted mount requests, and callbacks from a disposed or detached WebView are ignored.
 - Ads, controls and branding are untouched.
+- One exception, off in every public build: `youtubeZoom=true` in `local.properties`, together with a YouTube key, adds a Zoom button in full screen that pushes a cinema film's black bars off the edges. That hides the edges of YouTube's player, so it holds only while the video plays; a tap or a pause brings back the whole player.
 - Owners who disallow embedding produce "allowed only on YouTube", with a button to open the YouTube app.
 
 ## Things deliberately not built

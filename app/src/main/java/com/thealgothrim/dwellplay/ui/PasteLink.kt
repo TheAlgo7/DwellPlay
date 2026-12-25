@@ -1,5 +1,7 @@
 package com.thealgothrim.dwellplay.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -7,8 +9,6 @@ import android.os.Build
 import android.view.textclassifier.TextClassifier
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,21 +77,38 @@ private fun clipHint(context: Context): ClipHint {
   return ClipHint(hasText = true, likelyLink = link, stamp = d.timestamp)
 }
 
-/** What the bar last added from the clipboard: the copy (by its timestamp) and the video it became. */
+/**
+ * What the bar last added from the clipboard: the copy (by its timestamp, kept across restarts so the
+ * same copy is never offered twice) and the video it became, until that is opened.
+ */
 private object PastedClip {
-  var stamp by mutableLongStateOf(-1L)
+  private var known by mutableLongStateOf(-1L)
   var video by mutableStateOf<Video?>(null)
+
+  private fun prefs(context: Context) = context.getSharedPreferences("paste_bar", Context.MODE_PRIVATE)
+
+  fun used(context: Context, stamp: Long): Boolean {
+    if (known < 0) known = prefs(context).getLong("stamp", 0L)
+    return stamp == known
+  }
+
+  fun added(context: Context, stamp: Long, v: Video) {
+    known = stamp
+    video = v
+    prefs(context).edit().putLong("stamp", stamp).apply()
+  }
 }
 
 private enum class BarState { IDLE, COPIED, ADDING, ADDED }
 
 /**
- * Home's one-tap add, like a magnet link in a torrent app: copy a YouTube (or stream) link anywhere,
+ * The one-tap add, like a magnet link in a torrent app: copy a YouTube (or stream) link anywhere,
  * open DwellPlay, tap once and it is in the library, with no pasting. The bar then offers to play it.
- * With nothing usable on the clipboard, the same tap opens the box to paste or type a link.
+ * With nothing usable on the clipboard, the same tap opens the box to paste or type a link; without
+ * [whenIdle] the bar isn't there at all then.
  */
 @Composable
-fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
+fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier, whenIdle: Boolean = true) {
   val dims = LocalDims.current
   val type = LocalType.current
   val context = LocalContext.current
@@ -108,17 +125,23 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
     cm.addPrimaryClipChangedListener(listener)
     onDispose { cm.removePrimaryClipChangedListener(listener) }
   }
-  val added = PastedClip.video
+  // Read from the library, so a title that arrives late shows here too.
+  val saved by AppGraph.library.saved.collectAsState()
+  val added = PastedClip.video?.let { v -> saved.firstOrNull { it.id == v.id } }
+  val used = PastedClip.used(context, hint.stamp)
   val state =
       when {
         busy -> BarState.ADDING
-        hint.hasText && hint.likelyLink && hint.stamp != PastedClip.stamp -> BarState.COPIED
+        hint.hasText && hint.likelyLink && !used -> BarState.COPIED
         added != null -> BarState.ADDED
         else -> BarState.IDLE
       }
 
+  if (state == BarState.IDLE && !whenIdle) return
+
   val addFromClipboard: () -> Unit = {
-    val link = clipboardLink(context)
+    // A copy that is already in the library is not what this tap is for: ask for another link.
+    val link = if (used) null else clipboardLink(context)
     if (link == null) {
       actions.dialog(AppDialog.AddYouTube)
     } else {
@@ -126,32 +149,41 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
       val stamp = hint.stamp
       // The app's own scope: switching tabs mid-add must not cancel it.
       AppGraph.scope.launch {
-        when (val r = AppGraph.library.addLink(link)) {
-          is AddResult.Added -> {
-            PastedClip.stamp = stamp
-            PastedClip.video = r.video
+        try {
+          when (val r = AppGraph.library.addLink(link)) {
+            is AddResult.Added -> PastedClip.added(context.applicationContext, stamp, r.video)
+            is AddResult.Rejected -> AppMessages.say(r.reason)
           }
-          is AddResult.Rejected -> AppMessages.say(r.reason)
+        } finally {
+          busy = false
         }
-        busy = false
       }
     }
   }
   val onTap: () -> Unit = {
-    if (state == BarState.ADDED && added != null) actions.open(added, listOf(added)) else addFromClipboard()
+    if (state == BarState.ADDED && added != null) {
+      // Opened: the bar goes back to taking the next link.
+      PastedClip.video = null
+      actions.open(added, listOf(added))
+    } else {
+      addFromClipboard()
+    }
   }
 
   val lit = state == BarState.COPIED || state == BarState.ADDED
-  val chipFill by animateColorAsState(if (lit) Palette.Accent else Palette.SurfaceTop, tween(220), label = "paste chip")
   val chipInk by animateColorAsState(if (lit) Palette.OnAccent else Palette.Text, tween(200), label = "paste ink")
+  val interaction = remember { MutableInteractionSource() }
+  val well = RoundedCornerShape(dims.touch / 2 + 4.dp)
   Row(
       modifier
           .fillMaxWidth()
           .heightIn(min = dims.touch + 8.dp)
-          .clip(CircleShape)
-          .background(Palette.Surface)
-          .border(1.dp, Palette.Hairline, CircleShape)
+          .focusRing(well)
+          // A slot pressed into the page, with the key that fills it at the end.
+          .sunken(well)
           .clickable(
+              interactionSource = interaction,
+              indication = null,
               enabled = !busy,
               role = Role.Button,
               onClickLabel =
@@ -169,7 +201,7 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
       // The video's own picture confirms which one went in.
       Artwork(added, Modifier.height(dims.touch - 8.dp).aspectRatio(16f / 9f).clip(CircleShape))
     } else {
-      Icon(Icons.Embed, null, tint = if (lit) Palette.Accent else Palette.Text2, modifier = Modifier.size(dims.icon))
+      Icon(Icons.Embed, null, tint = if (lit) Palette.AccentInk else Palette.Text2, modifier = Modifier.size(dims.icon))
     }
     Spacer(Modifier.width(12.dp))
     Text(
@@ -180,13 +212,14 @@ fun PasteLinkBar(actions: AppActions, modifier: Modifier = Modifier) {
           BarState.IDLE -> "Paste a YouTube link"
         },
         style = type.body.copy(color = if (state == BarState.IDLE) Palette.Text2 else Palette.Text),
-        maxLines = 1,
+        // Two lines, so large text settings don't cut the instruction short.
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
     )
     Spacer(Modifier.width(8.dp))
     Box(
-        Modifier.clearAndSetSemantics {}.defaultMinSize(minWidth = dims.touch * 1.4f, minHeight = dims.touch - 8.dp).clip(CircleShape).background(chipFill),
+        Modifier.clearAndSetSemantics {}.defaultMinSize(minWidth = dims.touch * 1.4f, minHeight = dims.touch - 8.dp).key(CircleShape, interaction, depth = 3.dp, accent = lit),
         contentAlignment = Alignment.Center,
     ) {
       if (busy) {

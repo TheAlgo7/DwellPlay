@@ -6,7 +6,7 @@
 .\gradlew.bat :core:test
 ```
 
-45 test cases in `core/src/test`:
+64 test cases in `core/src/test`:
 
 - `SafetyTest`: the car-safety contract, including YouTube never becoming audio, hidden playback never restoring the picture, and a drive always ending in the Resume prompt. New regressions cover automatic next-title loading and external media play while Resume is pending: native audio is rechecked against the policy, and YouTube remains stopped.
 - `LinksTest`: every YouTube link shape the apps share, stream detection, subscription services refused, resume rules, search.
@@ -16,8 +16,9 @@
 
 The refinement is being checked with Android emulators and simulated displays. These checks do not repeat the real-phone/Desktop Head Unit session from 30 September, and the actual Curvv has never been tested. Historical results below belong to that earlier build; record final results for this revision separately.
 
-- Phone portrait and landscape: four destinations, Settings reachable from Home, native and YouTube players, expanded/empty queues, long titles and larger system fonts.
-- Panoramic, standard landscape and portrait car windows: useful video area, scrollable control surfaces, 76dp targets and 24sp labels. An unusually narrow dock scrolls instead of shrinking its targets.
+- Phone portrait and landscape: the deck, every source key, Find and Settings with Back, native and YouTube players, expanded/empty queues, long titles and larger system fonts.
+- Panoramic, standard landscape and portrait car windows: useful video area, scrollable control surfaces, 76dp targets and 24sp labels.
+- Without a head unit, a second display on an emulator can pretend to be the car: `adb shell settings put global overlay_display_devices 1280x720/210`, open the debug app, send it the `car` command, then `adb shell am start -f 0x18000000 --display <id> -n com.thealgothrim.dwellplay.debug/com.thealgothrim.dwellplay.DwellActivity`. Android Auto hands an app 1.31 times the head unit's dpi, so multiply: 800x480/210 is a 7-inch screen, 1280x720/210 a 9-inch one, 1280x720/183 a 10-inch one, 1920x720/262 the Curvv. At the head unit's own 160 everything looks smaller than in a car. Set the setting to `none` afterwards.
 - Scroll the metadata or queue during YouTube playback: the official stage must stay visible. Change layout or enter/leave full screen while paused: current position, playlist index and paused intent must survive remounting.
 - Drive and park with native audio, including a title ending while Resume is pending: automatic next must leave the picture gated. An external play action may resume eligible sound, but must not restore the picture or start YouTube.
 - Open a dialog before driving: restrictions must remove its separate window. After parking, both the pending dialog and the Resume requirement remain recoverable.
