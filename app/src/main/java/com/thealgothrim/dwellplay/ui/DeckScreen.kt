@@ -265,10 +265,10 @@ private fun PlayerUnit(nav: AppNav, actions: AppActions, screenWidth: Dp, beside
                           role = Role.Button,
                           onClickLabel = if (v.id == current?.id) "Open the player" else "Play",
                           onLongClickLabel = "Remove, change artwork and more",
-                          onLongClick = { actions.dialog(AppDialog.Manage(v)) },
-                      ) {
-                        if (v.id == current?.id) nav.playerOpen = true else actions.open(v, reel)
-                      }
+                          onLongClick = feltHold { actions.dialog(AppDialog.Manage(v)) },
+                          hapticFeedbackEnabled = false,
+                          onClick = felt { if (v.id == current?.id) nav.playerOpen = true else actions.open(v, reel) },
+                      )
                       .semantics { contentDescription = v.title }
               ) {
                 Artwork(v, Modifier.fillMaxSize())
@@ -586,7 +586,7 @@ fun Tape(v: Video, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
       Modifier.fillMaxWidth()
           .focusRing(shape)
           .key(shape, interaction, depth = 5.dp)
-          .combinedClickable(interactionSource = interaction, indication = null, role = Role.Button, onLongClickLabel = "Remove, change artwork and more", onLongClick = onLongClick, onClick = onClick)
+          .combinedClickable(interactionSource = interaction, indication = null, role = Role.Button, onLongClickLabel = "Remove, change artwork and more", onLongClick = onLongClick?.let { feltHold(it) }, hapticFeedbackEnabled = false, onClick = felt(onClick))
           .padding(8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -618,7 +618,7 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
   Row(
       Modifier.focusRing(CircleShape)
           .key(CircleShape, interaction, rest = if (selected) -1f else 1f, depth = 4.dp)
-          .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+          .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = felt(onClick))
           .semantics { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = selected }
           .height(dims.touch)
           .padding(horizontal = 18.dp),

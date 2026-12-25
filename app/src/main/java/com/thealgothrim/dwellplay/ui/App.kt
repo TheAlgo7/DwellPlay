@@ -299,7 +299,7 @@ fun FindSlot(actions: AppActions, modifier: Modifier = Modifier, height: Dp = Lo
   Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Row(
         Modifier.weight(1f).heightIn(min = height).focusRing(CircleShape).sunken(CircleShape, 5.dp).clip(CircleShape)
-            .clickable(role = Role.Button) { actions.goTo(Tab.FIND) }
+            .clickable(role = Role.Button, onClick = felt { actions.goTo(Tab.FIND) })
             .padding(horizontal = 18.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -324,7 +324,7 @@ private fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
   val interaction = remember { MutableInteractionSource() }
   Box(modifier.padding(horizontal = dims.gutter).widthIn(max = if (car) 760.dp else 560.dp).fillMaxWidth().raised(slab, depth = 7.dp)) {
     Row(
-        Modifier.fillMaxWidth().focusRing(slab).clickable(interactionSource = interaction, indication = null, onClickLabel = "Open the player", role = Role.Button, onClick = onOpen).padding(8.dp),
+        Modifier.fillMaxWidth().focusRing(slab).clickable(interactionSource = interaction, indication = null, onClickLabel = "Open the player", role = Role.Button, onClick = felt(onOpen)).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Artwork(np.video, Modifier.height(dims.touch - 4.dp).aspectRatio(16f / 9f))

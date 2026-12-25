@@ -682,7 +682,7 @@ private fun SeekButton(back: Boolean, enabled: Boolean = true, raised: Boolean =
   Box(
       Modifier.size(dims.touch)
           .focusRing(CircleShape)
-          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) { hub.seekBy((if (back) -by else by) * 1_000L) }
+          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = felt { hub.seekBy((if (back) -by else by) * 1_000L) })
           .semantics { contentDescription = if (back) "Skip back $by seconds" else "Skip forward $by seconds" },
       contentAlignment = Alignment.Center,
   ) {
@@ -741,7 +741,7 @@ private fun ExpandableQueue(np: PlayerHub.NowPlaying, modifier: Modifier = Modif
     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(4.dp).sunken(CircleShape, 1.dp))
     Row(
         Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner))
-            .clickable(role = Role.Button) { expanded = !expanded }
+            .clickable(role = Role.Button, onClick = felt { expanded = !expanded })
             .semantics { contentDescription = if (expanded) "Hide queue" else "Show queue, ${upcoming.size} videos up next" }
             .padding(dims.gap / 2),
         verticalAlignment = Alignment.CenterVertically,
@@ -804,7 +804,7 @@ private fun QueueRow(v: Video, np: PlayerHub.NowPlaying) {
       Modifier.fillMaxWidth().heightIn(min = dims.touch)
           .focusRing(RoundedCornerShape(dims.corner))
           .clip(RoundedCornerShape(dims.corner))
-          .clickable(role = Role.Button) { hub.play(v, np.queue) }
+          .clickable(role = Role.Button, onClick = felt { hub.play(v, np.queue) })
           .padding(dims.gap / 2),
       verticalAlignment = Alignment.CenterVertically,
   ) {

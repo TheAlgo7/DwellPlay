@@ -66,6 +66,7 @@ import com.thealgothrim.dwellplay.ui.theme.AppTheme
 import com.thealgothrim.dwellplay.ui.theme.LocalDims
 import com.thealgothrim.dwellplay.ui.theme.LocalType
 import com.thealgothrim.dwellplay.ui.theme.Palette
+import com.thealgothrim.dwellplay.ui.theme.isCar
 import com.thealgothrim.dwellplay.ui.theme.ThemeState
 import com.thealgothrim.dwellplay.ui.theme.Themes
 
@@ -111,7 +112,7 @@ fun SettingsScreen(screen: Screen, actions: AppActions, onBack: () -> Unit) {
       )
     }
     when (tab) {
-      SettingsTab.PLAYBACK -> playbackTab()
+      SettingsTab.PLAYBACK -> playbackTab(screen)
       SettingsTab.LOOK -> lookTab()
       SettingsTab.ONLINE -> onlineTab()
       SettingsTab.ABOUT -> aboutTab(screen, actions)
@@ -119,7 +120,7 @@ fun SettingsScreen(screen: Screen, actions: AppActions, onBack: () -> Unit) {
   }
 }
 
-private fun LazyListScope.playbackTab() {
+private fun LazyListScope.playbackTab(screen: Screen) {
   item {
     val settings = AppGraph.settings
     val prefs by settings.prefs.collectAsState()
@@ -158,6 +159,17 @@ private fun LazyListScope.playbackTab() {
           selected = prefs.skipSeconds,
           onPick = { sec -> settings.update { it.copy(skipSeconds = sec) } },
       )
+    }
+  }
+  // Only the phone vibrates, so only the phone offers it.
+  if (!screen.isCar) item {
+    val settings = AppGraph.settings
+    val prefs by settings.prefs.collectAsState()
+    val feel = rememberFeel()
+    OnOffRow("Vibrate on taps", "Works even if touch vibration is off on your phone.", prefs.vibrate) { on ->
+      settings.update { it.copy(vibrate = on) }
+      // Switched on, it shows straight away what it feels like.
+      if (on) feel?.switched(true)
     }
   }
 }
@@ -304,7 +316,7 @@ private fun OnOffRow(title: String, body: String?, on: Boolean, onChange: (Boole
       Modifier.fillMaxWidth()
           .defaultMinSize(minHeight = dims.touch)
           .focusRing(RoundedCornerShape(dims.corner))
-          .toggleable(value = on, interactionSource = interaction, indication = null, role = Role.Switch, onValueChange = onChange)
+          .toggleable(value = on, interactionSource = interaction, indication = null, role = Role.Switch, onValueChange = feltSwitch(onChange))
           .padding(vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -383,7 +395,7 @@ private fun <T> Segmented(
           Modifier.defaultMinSize(minWidth = dims.touch * 1.4f, minHeight = dims.touch)
               .focusRing(CircleShape)
               .key(CircleShape, interaction, rest = if (on) 1f else 0f, depth = 3.dp, accent = on && accent)
-              .selectable(selected = on, interactionSource = interaction, indication = null, role = role, onClick = { onPick(value) })
+              .selectable(selected = on, interactionSource = interaction, indication = null, role = role, onClick = felt { onPick(value) })
               .padding(horizontal = dims.gap),
           contentAlignment = Alignment.Center,
       ) {
@@ -404,7 +416,7 @@ private fun ThemeTile(theme: AppTheme, selected: Boolean, onPick: () -> Unit, mo
   val interaction = remember { MutableInteractionSource() }
   Column(
       modifier.focusRing(outer)
-          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onPick)
+          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = felt(onPick))
           .padding(bottom = 4.dp)
   ) {
     Box(Modifier.key(outer, interaction).border(2.dp, ring, outer).padding(5.dp)) {

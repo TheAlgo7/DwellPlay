@@ -1,6 +1,6 @@
 // DwellPlay's README pictures, drawn by the README Kit (Work\Playbooks\README Kit\render.py).
 // Every wide picture has a "-mobile" twin that the README swaps in on screens up to 600 px.
-// The assets are real captures of DwellPlay 0.5.1 on an emulator: its car window on a second display at
+// The assets are real captures of DwellPlay 0.5.3 on an emulator: its car window on a second display at
 // the Curvv's 1920x720 and at the 10-, 9- and 7-inch presets in tools/dhu (dpi x 1.31, as Android Auto
 // does), and the phone's own screen, all with official trailers as demo content.
 const GOLD = '#C9AD7F', INK = '#f2f2f2';
@@ -108,9 +108,9 @@ window.README = {
   clips: [{
     name: 'tour', frame: 'clip-frame', fps: 12, quality: 58,
     parts: [
-      { video: '../Promo Videos/public/footage/dwellplay/car_051_tour.mp4', start: 3.4, dur: 4 },
-      { video: '../Promo Videos/public/footage/dwellplay/car_051_tour.mp4', start: 31, dur: 2.4, wipe: GOLD },
-      { video: '../Promo Videos/public/footage/dwellplay/car_051_tour.mp4', start: 40.4, dur: 3.2, wipe: GOLD },
+      { video: '../Promo Videos/public/footage/dwellplay/car_053_tour.mp4', start: 3.4, dur: 4 },
+      { video: '../Promo Videos/public/footage/dwellplay/car_053_tour.mp4', start: 30, dur: 2.4, wipe: GOLD },
+      { video: '../Promo Videos/public/footage/dwellplay/car_053_tour.mp4', start: 37.4, dur: 3.2, wipe: GOLD },
     ],
   }],
 };

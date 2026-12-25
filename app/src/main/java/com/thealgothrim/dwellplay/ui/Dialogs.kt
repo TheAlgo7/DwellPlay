@@ -135,7 +135,7 @@ private fun AddRow(icon: ImageVector, title: String, body: String, onClick: () -
   val shape = RoundedCornerShape(dims.corner + 4.dp)
   Row(
       Modifier.fillMaxWidth().focusRing(shape).key(shape, interaction, depth = 4.dp)
-          .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+          .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = felt(onClick))
           .heightIn(min = dims.touch + 16.dp).padding(horizontal = dims.gap, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -225,11 +225,11 @@ private fun JellyfinSignIn(address: String?, onDismiss: () -> Unit) {
       "Try Jellyfin's public demo server",
       style = type.body.copy(color = Palette.Text),
       modifier =
-          Modifier.focusRing(RoundedCornerShape(dims.corner)).clickable(role = Role.Button) {
+          Modifier.focusRing(RoundedCornerShape(dims.corner)).clickable(role = Role.Button, onClick = felt {
                 server = "https://demo.jellyfin.org/stable"
                 user = "demo"
                 password = ""
-              }
+              })
               .heightIn(min = dims.touch)
               .wrapContentHeight(),
   )
@@ -332,7 +332,7 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
   Text(video.title, style = type.meta, maxLines = 2)
   DwellField(query, "Search films", { query = it })
   Row(
-      Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner)).toggleable(value = clip, role = Role.Switch) { clip = it },
+      Modifier.fillMaxWidth().heightIn(min = dims.touch).focusRing(RoundedCornerShape(dims.corner)).toggleable(value = clip, role = Role.Switch, onValueChange = feltSwitch { clip = it }),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text("Part of this film (keep the video's own name)", style = type.body, modifier = Modifier.weight(1f))
@@ -342,7 +342,7 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
   note?.let { Text(it, style = type.body.copy(color = Palette.Text2), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
   results.forEach { f ->
     Row(
-        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.corner)).clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button) {
+        Modifier.fillMaxWidth().focusRing(RoundedCornerShape(dims.corner)).clip(RoundedCornerShape(dims.corner)).clickable(enabled = !busy, role = Role.Button, onClick = felt {
           busy = true
           scope.launch {
             val art = runCatching { AppGraph.filmCatalog.artFor(f, clip) }.getOrNull()
@@ -355,7 +355,7 @@ private fun ChooseFilm(video: Video, onDone: () -> Unit, onBack: () -> Unit) {
               busy = false
             }
           }
-        }.padding(6.dp),
+        }).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       AsyncImage(model = f.posterUrl, contentDescription = null, modifier = Modifier.height(dims.touch).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))

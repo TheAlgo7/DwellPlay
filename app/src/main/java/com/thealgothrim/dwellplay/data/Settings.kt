@@ -24,6 +24,8 @@ data class Prefs(
     val autoplayNext: Boolean = true,
     val fit: PictureFit = PictureFit.FIT,
     val captions: Boolean = false,
+    /** A short vibration under every tap on the phone, whatever the phone's own touch vibration is set to. */
+    val vibrate: Boolean = true,
     /** Seconds for the skip buttons and for double-tapping either side of the picture: 5 or 10. */
     val skipSeconds: Int = 10,
     /** The audio language last picked in the player (dual-audio files), tried first next time. Blank: the file's default. */
@@ -65,6 +67,7 @@ class Settings(context: Context) {
         .putBoolean(K_AUTOPLAY, next.autoplayNext)
         .putString(K_FIT, next.fit.name)
         .putBoolean(K_CAPTIONS, next.captions)
+        .putBoolean(K_VIBRATE, next.vibrate)
         .putString(K_YT_KEY, next.youtubeKey)
         .putInt(K_SKIP, next.skipSeconds)
         .putBoolean(K_FILM_ART, next.filmArt)
@@ -86,6 +89,7 @@ class Settings(context: Context) {
         autoplayNext = sp.getBoolean(K_AUTOPLAY, true),
         fit = runCatching { PictureFit.valueOf(sp.getString(K_FIT, PictureFit.FIT.name)!!) }.getOrDefault(PictureFit.FIT),
         captions = sp.getBoolean(K_CAPTIONS, false),
+        vibrate = sp.getBoolean(K_VIBRATE, true),
         youtubeKey = sp.getString(K_YT_KEY, "").orEmpty(),
         skipSeconds = sp.getInt(K_SKIP, 10).takeIf { it in SkipChoices } ?: 10,
         filmArt = sp.getBoolean(K_FILM_ART, true),
@@ -104,6 +108,7 @@ class Settings(context: Context) {
     const val K_AUTOPLAY = "autoplay_next"
     const val K_FIT = "fit"
     const val K_CAPTIONS = "captions"
+    const val K_VIBRATE = "vibrate"
     const val K_YT_KEY = "youtube_key"
     const val K_DEVICE = "device_id"
     const val K_SKIP = "skip_seconds"

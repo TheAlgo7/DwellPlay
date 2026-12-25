@@ -143,7 +143,7 @@ fun MediaCard(
       modifier
           .then(if (width != null) Modifier.width(width) else Modifier)
           .focusRing(frame)
-          .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Remove, change artwork and more", role = Role.Button)
+          .combinedClickable(interactionSource = interaction, indication = null, onClick = felt(onClick), onLongClick = onLongClick?.let { feltHold(it) }, hapticFeedbackEnabled = false, onLongClickLabel = "Remove, change artwork and more", role = Role.Button)
           .semantics { contentDescription = "${video.title}, ${video.type.label()}" }
   ) {
     Box(Modifier.fillMaxWidth().key(frame, interaction).padding(FrameEdge).aspectRatio(16f / 9f)) {
@@ -199,7 +199,7 @@ fun ActionButton(
           // Switched off, it lies flush with the surface: nothing there to push.
           .then(if (enabled) Modifier.key(shape, interaction, accent = primary) else Modifier.border(1.dp, Palette.Hairline, shape))
           .clip(shape)
-          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = felt(onClick))
           .padding(horizontal = dims.gap + 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
@@ -239,7 +239,7 @@ fun IconAction(
       modifier
           .size(size)
           .focusRing(CircleShape)
-          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+          .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = felt(onClick))
           .semantics { contentDescription = label },
       contentAlignment = Alignment.Center,
   ) {

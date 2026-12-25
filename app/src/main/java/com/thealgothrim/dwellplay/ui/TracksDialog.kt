@@ -118,7 +118,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
       Modifier.fillMaxWidth().heightIn(min = dims.touch)
           .focusRing(RoundedCornerShape(dims.corner))
           .key(RoundedCornerShape(dims.corner), interaction, rest = if (selected) 1f else 0f, depth = 3.dp, accent = selected)
-          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick)
+          .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = felt(onClick))
           .padding(horizontal = dims.gap),
       verticalAlignment = Alignment.CenterVertically,
   ) {
